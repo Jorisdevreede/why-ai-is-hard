@@ -6,58 +6,85 @@
     // Joining links (?r=CODE) go straight to the quiz.
     if (new URLSearchParams(location.search).has('r')) location.replace('play.html' + location.search);
   </script>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="Nine reasons AI is hard at enterprise companies, and a live quiz for executive audiences: scan, answer, see the room.">
   <meta property="og:title" content="Why is AI hard at your company?">
   <meta property="og:description" content="Nine reasons, from almost 1,700 conversations with enterprise AI leaders. Take the quiz, see how your peers compare.">
-  <meta name="theme-color" content="#f5f2ec" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#101216" media="(prefers-color-scheme: dark)">
+  <meta property="og:image" content="https://jorisdevreede.github.io/why-ai-is-hard/assets/big-screen.jpg">
+  <meta name="theme-color" content="#101216">
   <title>Why is AI hard at your company?</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23e0492a'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23c23a1c'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div class="home">
-    <header class="top">
-      <span class="mark"><b></b>Why is AI hard here?</span>
-      <a href="#host">Run it at your event</a>
-    </header>
+  <div class="band hero">
+    <div class="container">
+      <header class="home-top">
+        <a class="mark" href="./"><b></b>Why is AI hard here?</a>
+        <nav aria-label="Sections">
+          <a href="#quizzes">Quizzes</a>
+          <a href="#reasons">Nine reasons</a>
+          <a class="host-link" href="#host">Host a session</a>
+        </nav>
+      </header>
 
-    <section class="hero">
-      <p class="eyebrow">For leadership teams and conference rooms</p>
-      <h1>Why is AI hard at your company?</h1>
-      <p>Nine reasons, distilled from almost 1,700 conversations with enterprise AI leaders. The bottleneck is rarely the model. Find out which one is yours, and how the room compares.</p>
-      <form class="join-box" id="join">
-        <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code">
-        <button class="btn primary" type="submit">Join</button>
-      </form>
-      <p class="fine" id="join-msg"></p>
-    </section>
+      <div class="hero-grid">
+        <div>
+          <h1 class="reveal" id="headline">Why is AI hard at your company?</h1>
+          <p class="lede">Nine reasons, distilled from almost 1,700 conversations with enterprise AI leaders. The bottleneck is rarely the model. Find out which one is yours, and how the room compares.</p>
+          <form class="join-form" id="join">
+            <label class="meta" for="code">Got a room code?</label>
+            <div class="join-row">
+              <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="e.g. 7MQJ">
+              <button class="btn accent" type="submit">Join</button>
+            </div>
+            <p class="join-msg" id="join-msg" role="status"></p>
+          </form>
+        </div>
+        <figure class="proof">
+          <img src="assets/big-screen.jpg" width="1600" height="900" alt="The live big screen: a room's top AI blockers as sorted bars, next to the QR code people scan to join" fetchpriority="high">
+          <figcaption class="meta">The big screen, here with sample answers. Phones answer, the bars re-sort live.</figcaption>
+        </figure>
+      </div>
 
-    <section class="section" id="take">
-      <h2>Take it now</h2>
-      <p class="sub">No room code? Answer on your own and see how you compare with everyone else who took it.</p>
-      <div class="cards" id="quiz-cards"></div>
-    </section>
+      <div class="metrics">
+        <div><b>1,689</b><span>calls with enterprise AI leaders, last 90 days</span></div>
+        <div><b>103</b><span>pain points, ranked by how often they came up</span></div>
+        <div><b>9</b><span>reasons, every pain point in exactly one</span></div>
+        <div><b>3</b><span>AI models drafted them independently</span></div>
+      </div>
+    </div>
+  </div>
 
-    <section class="section" id="host">
-      <h2>Run it at your event</h2>
-      <p class="sub">Open the big screen on the projector. It shows a QR code and a room code; the audience answers on their phones, and the results build up live while you talk. Results appear after three answers, so nobody's answers stand alone.</p>
-      <div class="cards" id="host-cards"></div>
-      <p class="fine" style="margin-top:16px">On the big screen: <b>→</b> or a presentation clicker steps through the views, <b>P</b> pauses updates while you talk, <b>V</b> reveals the free-text answers, <b>Q</b> hides the QR code, <b>H</b> shows every key. Rehearse first with <a id="rehearse" href="#">a demo room</a> that only lives in your browser.</p>
+  <main class="container">
+    <section class="section" id="quizzes">
+      <div class="section-head">
+        <h2>Three quizzes</h2>
+        <p>Take one yourself and see how you compare with everyone who took it, or host it for a room and talk through the results live.</p>
+      </div>
+      <ol class="quiz-rows" id="quiz-rows"></ol>
+
+      <div class="host" id="host">
+        <div><p class="meta">01</p><h3>Open the big screen</h3><p>Pick a quiz above and press <b>Host it</b>. You get a room code and a QR code. Put that window on the projector.</p></div>
+        <div><p class="meta">02</p><h3>The room scans</h3><p>Everyone answers on their phone, with a name or anonymously. Results appear after three answers, so nobody stands alone.</p></div>
+        <div><p class="meta">03</p><h3>Talk it through</h3><p>Step through top blockers, the pain profile, each question, roles and free-text answers with your clicker.</p></div>
+      </div>
+      <p class="keys">On the big screen: <kbd>→</kbd> or a clicker steps through the views, <kbd>P</kbd> pauses updates while you talk, <kbd>V</kbd> reveals free-text answers, <kbd>Q</kbd> hides the QR code, <kbd>H</kbd> shows every key. Rehearse first in <a id="rehearse" href="screen.html?r=TEST&amp;q=medium&amp;demo">a demo room</a> that only lives in your browser.</p>
     </section>
 
     <section class="section" id="reasons">
-      <h2>The nine reasons</h2>
-      <p class="sub">Every pain point from the sources lands in exactly one of these. The bar shows how often a category came up in a list of 103 pain points ranked by call count.</p>
-      <div class="cats" id="cats"></div>
+      <div class="section-head">
+        <h2>The nine reasons</h2>
+        <p>Every pain point from the sources lands in exactly one of these. The bar shows how many calls mentioned a reason in the list of 103 pain points.</p>
+      </div>
+      <ol class="reasons" id="reason-rows"></ol>
     </section>
 
-    <footer>
-      <p><b>Sources and method.</b> The categories merge two public analyses of enterprise AI sales and discovery calls (103 pain points with call counts, and the top 16 themes of 1,689 calls from the last 90 days) with a practitioner's account from a non-tech company. Three AI models (Claude Opus, OpenAI GPT and xAI Grok) drafted taxonomies and quizzes independently from the same sources; two of the three landed on these nine categories, and the quizzes combine the strongest questions of each.</p>
-      <p><b>Privacy.</b> Names are optional. Answers are stored per room and shown only as totals; groups under three people stay hidden.</p>
+    <footer class="home-footer">
+      <p><b>Sources and method.</b> The reasons merge two public analyses of enterprise AI sales and discovery calls (103 pain points with call counts, and the top 16 themes of 1,689 calls) with a practitioner's account from a non-tech company. Claude Opus, OpenAI GPT and xAI Grok drafted taxonomies and quizzes independently; two of the three landed on these nine reasons, and the quizzes combine the strongest questions of each. Interface details draw on Emil Kowalski's design-engineering rules and the Solid Glass design system.</p>
+      <p><b>Privacy.</b> Names are optional. Answers are stored per room in a database in the EU and shown only as totals; groups under three people stay hidden.</p>
     </footer>
-  </div>
+  </main>
   <script type="module" src="js/home.js"></script>
 </body>
 </html>

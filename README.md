@@ -84,7 +84,19 @@ screen. Answers that fail to send on bad conference wifi stay on the phone and a
 ```sh
 python3 test/serve.py 8765   # http://127.0.0.1:8765/?demo
 node test/check.mjs          # checks quiz definitions and scoring
+PW_CORE=<path>/playwright-core node test/shots.mjs http://127.0.0.1:8765 /tmp/wah-shots
+                             # screenshots of every surface, light and dark; fails on console errors
 ```
+
+## Design
+
+An editorial briefing: warm paper, one serif voice (Iowan Old Style), ink as the primary colour and coral only
+where it means something. The landing page opens dark with the real big screen as proof. Surfaces are finished
+at the edge (a rim of light, a hairline, a narrow warm shadow), after the
+[Solid Glass](https://github.com/deeplethe/solid-glass) design system (MIT), without its blur. Motion follows
+Emil Kowalski's design-engineering rules: 160 ms presses at `scale(0.97)`, transform and clip-path only, one
+entrance on the result screen, and nothing animated that the presenter triggers from the keyboard.
+`assets/big-screen.jpg` is rendered by `test/shots.mjs` from the real screen with sample answers.
 
 With `DB_URL` empty in `js/config.js`, or `?demo` in the URL, the app runs in demo mode.
 

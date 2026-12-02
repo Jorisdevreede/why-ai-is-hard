@@ -3,19 +3,26 @@ import { DEMO, cleanRoom, deviceId, submit, getMeta, flushPending, fetchOnce } f
 import { scoreAnswers, normalise, aggregate, isAnswered } from './score.js';
 
 const app = document.getElementById('app');
+const live = document.getElementById('live');
 const params = new URLSearchParams(location.search);
 const room = cleanRoom(params.get('r')) || 'OPEN';
 const catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const LIKERT = ['Not true here', 'A little', 'Somewhat', 'Very true', 'Painfully true'];
+const LIKERT = ['Not at all', 'A little', 'Somewhat', 'Mostly', 'Completely'];
+const demoParam = DEMO && params.has('demo') ? '&demo' : '';
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 let quiz = null;
-let state = null; // { step, answers, name }
+let state = null; // { step, answers, name, sent }
 let refreshTimer = null;
+let lastInput = 'pointer'; // question changes made from the keyboard do not animate
 
 const progressKey = () => `wah:progress:${room}:${quiz.id}`;
 const doneKey = () => `wah:done:${room}:${quiz.id}`;
 const save = () => sessionStorage.setItem(progressKey(), JSON.stringify(state));
+const announce = (text) => {
+  live.textContent = text;
+};
 
 if (DEMO) document.body.insertAdjacentHTML('beforeend', '<div class="demo-flag">Demo mode</div>');
 flushPending();
@@ -37,43 +44,42 @@ async function boot() {
     return renderResult(true);
   }
   state = JSON.parse(sessionStorage.getItem(progressKey()) || 'null') || { step: -1, answers: {}, name: localStorage.getItem('wah:name') || '' };
-  render();
+  render(0);
 }
 
 function renderPicker() {
   app.innerHTML = `
     <section class="intro">
-      <p class="eyebrow">${room === 'OPEN' ? 'Open quiz' : `Room ${esc(room)}`}</p>
+      <p class="meta">${room === 'OPEN' ? 'Open quiz' : `Room ${esc(room)}`}</p>
       <h1>Why is AI hard at your company?</h1>
       <p class="lede">Pick how much time you have.</p>
       <div class="stack">
         ${Object.values(QUIZZES)
-          .map((q) => `<a class="btn ${q.id === 'short' ? 'primary' : ''} block" href="?r=${room}&q=${q.id}${DEMO && params.has('demo') ? '&demo' : ''}">${esc(q.title)} · ${q.minutes} min</a>`)
+          .map((q) => `<a class="btn ${q.id === 'short' ? 'primary' : ''} block" href="?r=${room}&q=${q.id}${demoParam}">${esc(q.title)} · ${q.minutes} min</a>`)
           .join('')}
       </div>
     </section>`;
 }
 
-function render() {
+// dir: 1 forward, -1 back, 0 no movement
+function render(dir) {
   window.scrollTo(0, 0);
   if (state.step < 0) return renderIntro();
   if (state.step >= quiz.questions.length) return finish();
-  renderQuestion(quiz.questions[state.step]);
+  renderQuestion(quiz.questions[state.step], dir);
 }
 
 function renderIntro() {
   app.innerHTML = `
     <section class="intro">
-      <p class="eyebrow">${room === 'OPEN' ? 'Open quiz' : `Room ${esc(room)}`} · ${quiz.minutes} min · ${quiz.questions.length} questions</p>
+      <p class="meta">${room === 'OPEN' ? 'Open quiz' : `Room ${esc(room)}`} · ${quiz.minutes} min · ${quiz.questions.length} questions</p>
       <h1>${esc(quiz.title)}</h1>
       <p class="lede">${esc(quiz.subtitle)}</p>
       <form id="start">
         <label class="field"><span>Your name or handle <em>(optional)</em></span>
-          <input id="name" name="name" maxlength="40" autocomplete="nickname" placeholder="e.g. Anna, CFO" value="${esc(state.name)}">
+          <input id="name" name="name" maxlength="40" autocomplete="nickname" autocorrect="off" enterkeyhint="go" placeholder="e.g. Anna, CFO" value="${esc(state.name)}">
         </label>
-        <div class="stack">
-          <button class="btn primary block" type="submit">Start</button>
-        </div>
+        <div class="stack"><button class="btn primary block" type="submit">Start</button></div>
         <p class="fine">Leave the name empty to stay anonymous. If you give one, it can appear on the big screen when you finish. Answers are combined with everyone in the room.</p>
       </form>
     </section>`;
@@ -86,65 +92,77 @@ function renderIntro() {
 }
 
 function go(step) {
+  const dir = Math.sign(step - state.step);
   state.step = step;
   save();
-  render();
+  render(dir);
 }
 const next = () => go(state.step + 1);
 
-function topbar(i) {
-  const n = quiz.questions.length;
-  return `<div class="topbar">
-    <button class="back" type="button" aria-label="Back">‹ Back</button>
-    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${i}"><i style="width:${(100 * i) / n}%"></i></div>
-    <span class="step">${i + 1}/${n}</span>
-  </div>`;
+// The top bar stays mounted across questions so the progress bar can move.
+function shell() {
+  let host = app.querySelector('.stage-host');
+  if (host) return host;
+  app.innerHTML = `<div class="topbar">
+      <button class="back" type="button">‹ Back</button>
+      <div class="progress" role="progressbar" aria-label="Progress" aria-valuemin="0"><i></i></div>
+      <span class="step"></span>
+    </div>
+    <div class="stage-host"></div>`;
+  app.querySelector('.back').addEventListener('click', () => go(state.step - 1));
+  return app.querySelector('.stage-host');
 }
 
-function renderQuestion(q) {
+function renderQuestion(q, dir) {
+  const host = shell();
   const i = state.step;
+  const n = quiz.questions.length;
+  const bar = app.querySelector('.progress');
+  bar.setAttribute('aria-valuemax', n);
+  bar.setAttribute('aria-valuenow', i);
+  bar.querySelector('i').style.transform = `scaleX(${i / n})`;
+  app.querySelector('.step').textContent = `${i + 1}/${n}`;
+
   const ans = state.answers[q.id];
   let body = '';
   let footer = '';
   if (q.type === 'single') {
     body = `<div class="options">${q.options.map((o) => optBtn(o, ans === o.id)).join('')}</div>`;
-  } else if (q.type === 'multi') {
-    const picked = ans || [];
-    body = `<div class="options">${q.options.map((o) => optBtn(o, picked.includes(o.id), picked.length >= q.max && !picked.includes(o.id))).join('')}</div>`;
-    footer = `<p class="pickhint">${picked.length} of ${q.max} picked</p><button class="btn primary block" data-next ${picked.length ? '' : 'disabled'}>Next</button>`;
-  } else if (q.type === 'rank') {
-    const picked = ans || [];
-    body = `<div class="options">${q.options
-      .map((o) => {
-        const pos = picked.indexOf(o.id);
-        return optBtn(o, pos >= 0, picked.length >= q.max && pos < 0, pos >= 0 ? pos + 1 : '');
-      })
-      .join('')}</div>`;
-    footer = `<p class="pickhint">${picked.length ? `Tap again to remove. ${picked.length} of ${q.max} ranked` : `Tap in order: worst first`}</p><button class="btn primary block" data-next ${picked.length ? '' : 'disabled'}>Next</button>`;
+  } else if (q.type === 'multi' || q.type === 'rank') {
+    body = `<div class="options">${q.options.map((o) => optBtn(o, false, false, q.type === 'rank' ? ' ' : '')).join('')}</div>`;
+    footer = `<p class="pickhint"></p><button class="btn primary block" data-next>Next</button>`;
   } else if (q.type === 'likert') {
     body = `<div class="options likert">${LIKERT.map((label, k) => optBtn({ id: String(k + 1), label }, Number(ans) === k + 1, false, k + 1)).join('')}</div>`;
   } else if (q.type === 'scale') {
-    body = `<div class="scale">${Array.from({ length: 11 }, (_, v) => `<button class="opt" type="button" data-id="${v}" aria-pressed="${Number(ans) === v && isAnswered(q, ans)}">${v}</button>`).join('')}</div>
-      <div class="scale-labels"><span>0 · ${esc(q.lowLabel || 'Not at all')}</span><span>10 · ${esc(q.highLabel || 'Completely')}</span></div>`;
+    body = `<div class="scale">${Array.from({ length: 11 }, (_, v) => `<button class="opt" type="button" data-id="${v}" aria-pressed="${isAnswered(q, ans) && Number(ans) === v}">${v}</button>`).join('')}</div>
+      <div class="scale-labels"><span>0 · ${esc(q.lowLabel || 'not at all')}</span><span>10 · ${esc(q.highLabel || 'completely')}</span></div>`;
   } else if (q.type === 'text') {
-    body = `<textarea id="txt" maxlength="280" placeholder="${esc(q.placeholder || 'One sentence is plenty')}">${esc(ans || '')}</textarea><div class="counter"><span id="cnt">${(ans || '').length}</span>/280</div>`;
-    footer = `<button class="btn primary block" data-next>${i === quiz.questions.length - 1 ? 'Finish' : 'Next'}</button><button class="link" data-skip type="button">Skip</button>`;
+    body = `<textarea id="txt" maxlength="280" enterkeyhint="done" placeholder="${esc(q.placeholder || 'One sentence is plenty')}">${esc(ans || '')}</textarea><div class="counter"><span id="cnt">${(ans || '').length}</span>/280</div>`;
+    footer = `<button class="btn primary block" data-next>${i === n - 1 ? 'Finish' : 'Next'}</button><button class="link" data-skip type="button">Skip</button>`;
   }
 
-  const tag = q.context ? 'About you' : q.type === 'likert' ? 'How true is this?' : '';
-  app.innerHTML = `${topbar(i)}
-    <section class="question">
+  const tag = q.context ? 'About you' : q.type === 'likert' ? 'How true is this here?' : '';
+  host.innerHTML = `<section class="question">
       ${tag ? `<span class="tag">${tag}</span>` : ''}
-      <h2>${esc(q.prompt)}</h2>
-      ${q.help ? `<p class="help">${esc(q.help)}</p>` : '<p class="help"></p>'}
+      <h2 tabindex="-1">${esc(q.prompt)}</h2>
+      <p class="help">${esc(q.help || '')}</p>
       ${body}
-      ${footer ? `<div class="actions">${footer}</div>` : ''}
+      ${footer ? `<div class="actions">${footer}</div>` : '<div class="question-end"></div>'}
     </section>`;
 
-  const back = app.querySelector('.back');
-  back.addEventListener('click', () => go(state.step - 1));
+  const section = host.querySelector('.question');
+  if (dir && lastInput === 'pointer' && !reducedMotion.matches) {
+    section.animate(
+      [
+        { opacity: 0, transform: `translateX(${dir * 8}px)`, filter: 'blur(2px)' },
+        { opacity: 1, transform: 'none', filter: 'blur(0)' },
+      ],
+      { duration: 250, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+    );
+  }
+  if (lastInput === 'keyboard') section.querySelector('h2').focus({ preventScroll: true });
 
-  app.querySelectorAll('.opt').forEach((btn) =>
+  host.querySelectorAll('.opt').forEach((btn) =>
     btn.addEventListener('click', () => {
       const id = btn.dataset.id;
       if (q.type === 'single') return pick(q, id);
@@ -155,31 +173,54 @@ function renderQuestion(q) {
       else if (list.length < q.max) list.push(id);
       state.answers[q.id] = list;
       save();
-      renderQuestion(q);
+      updatePicks(q, host);
     }),
   );
-  app.querySelector('[data-next]')?.addEventListener('click', () => {
-    if (q.type === 'text') {
-      state.answers[q.id] = app.querySelector('#txt').value.trim().slice(0, 280);
-    }
+  if (q.type === 'multi' || q.type === 'rank') updatePicks(q, host, true);
+
+  host.querySelector('[data-next]')?.addEventListener('click', () => {
+    if (q.type === 'text') state.answers[q.id] = host.querySelector('#txt').value.trim().slice(0, 280);
     next();
   });
-  app.querySelector('[data-skip]')?.addEventListener('click', () => {
+  host.querySelector('[data-skip]')?.addEventListener('click', () => {
     delete state.answers[q.id];
     next();
   });
-  const txt = app.querySelector('#txt');
+  const txt = host.querySelector('#txt');
   txt?.addEventListener('input', () => {
-    app.querySelector('#cnt').textContent = txt.value.length;
+    host.querySelector('#cnt').textContent = txt.value.length;
     state.answers[q.id] = txt.value.slice(0, 280);
     save();
   });
 }
 
-function optBtn(o, pressed, dim = false, badge = '') {
-  return `<button class="opt${dim ? ' dim' : ''}" type="button" data-id="${esc(o.id)}" aria-pressed="${pressed}">${badge !== '' ? `<span class="badge">${badge}</span>` : ''}<span>${esc(o.label)}</span></button>`;
+// Multi and rank: change the buttons in place, so focus stays and the press feels immediate.
+function updatePicks(q, host, quiet = false) {
+  const picked = state.answers[q.id] || [];
+  const full = picked.length >= q.max;
+  for (const btn of host.querySelectorAll('.opt')) {
+    const pos = picked.indexOf(btn.dataset.id);
+    btn.setAttribute('aria-pressed', String(pos >= 0));
+    btn.classList.toggle('dim', full && pos < 0);
+    const badge = btn.querySelector('.badge');
+    if (badge) badge.textContent = pos >= 0 ? pos + 1 : '';
+  }
+  const hint =
+    q.type === 'rank'
+      ? picked.length
+        ? `${picked.length} of ${q.max} ranked. Tap again to remove.`
+        : 'Tap in order, worst first.'
+      : `${picked.length} of ${q.max} picked`;
+  host.querySelector('.pickhint').textContent = hint;
+  host.querySelector('[data-next]').disabled = !picked.length;
+  if (!quiet) announce(hint);
 }
 
+function optBtn(o, pressed, dim = false, badge = '') {
+  return `<button class="opt${dim ? ' dim' : ''}" type="button" data-id="${esc(o.id)}" aria-pressed="${pressed}">${badge !== '' ? `<span class="badge" aria-hidden="true">${String(badge).trim()}</span>` : ''}<span>${esc(o.label)}</span></button>`;
+}
+
+// One tap answers and moves on; the short pause lets the choice register.
 function pick(q, value) {
   state.answers[q.id] = value;
   save();
@@ -188,7 +229,7 @@ function pick(q, value) {
 }
 
 async function finish() {
-  app.innerHTML = `<section class="intro"><p class="eyebrow">One moment</p><h1>Adding you to the room…</h1></section>`;
+  app.innerHTML = `<section class="intro"><p class="meta">One moment</p><h1>Adding you to the room…</h1></section>`;
   const answers = Object.fromEntries(Object.entries(state.answers).filter(([id, a]) => isAnswered(quiz.questions.find((q) => q.id === id) || {}, a)));
   const response = { q: quiz.id, d: deviceId(), a: JSON.stringify(answers) };
   if (state.name) response.n = state.name;
@@ -205,23 +246,24 @@ async function finish() {
 }
 
 async function renderResult(returning) {
+  window.scrollTo(0, 0);
   const mine = scoreAnswers(quiz, CATEGORIES, state.answers);
   const ranked = CATEGORIES.filter((c) => mine[c.id] !== null).sort((a, b) => mine[b.id] - mine[a.id]);
   const top = ranked[0];
   const sent = state.sent || { saved: true };
   const others = Object.values(QUIZZES).filter((q) => q.id !== quiz.id);
-  const demoParam = DEMO && params.has('demo') ? '&demo' : '';
+  const animate = !returning && !reducedMotion.matches;
 
   app.innerHTML = `
-    <section class="result">
-      <p class="eyebrow">${returning ? 'Your answers' : 'Done, thank you'}${state.name ? ` · ${esc(state.name)}` : ''}</p>
+    <section class="result${animate ? ' enter' : ''}">
+      <p class="meta">${returning ? 'Your answers' : 'Done, thank you'}${state.name ? ` · ${esc(state.name)}` : ''}</p>
       <h1>Your AI friction profile</h1>
       ${sent.queued ? '<p class="notice">The connection dropped, so your answers are saved on this phone and will be sent automatically when you are back online.</p>' : ''}
       ${sent.refused ? '<p class="notice">The room did not accept the answers (it may be closed). Your profile below is still yours.</p>' : ''}
       ${
         top
           ? `<div class="top-card">
-        <p class="eyebrow">Your biggest blocker</p>
+        <p class="meta">Your biggest blocker</p>
         <h2>${esc(top.name)}</h2>
         <p>${esc(top.definition)}</p>
         <p class="move"><b>A first move:</b> ${esc(top.move)}</p>
@@ -233,9 +275,9 @@ async function renderResult(returning) {
       <div class="cmp" id="cmp">
         ${ranked
           .map(
-            (c) => `<div class="cmp-row" data-cat="${c.id}">
+            (c, k) => `<div class="cmp-row" data-cat="${c.id}" style="--i:${Math.min(k, 5)}">
           <div class="label">${esc(c.name)}<span><b>${mine[c.id]}</b><span class="rv"></span></span></div>
-          <div class="track"><div class="you" style="width:${mine[c.id]}%"></div><div class="roommark" style="left:0;opacity:0"></div></div>
+          <div class="track"><div class="you" style="--v:${mine[c.id]}%"></div><div class="roomline"><i></i></div></div>
         </div>`,
           )
           .join('')}
@@ -250,7 +292,7 @@ async function renderResult(returning) {
     localStorage.removeItem(doneKey());
     state = { step: 0, answers: state.answers, name: state.name };
     save();
-    render();
+    render(0);
   });
 
   const loadRoom = async () => {
@@ -261,10 +303,10 @@ async function renderResult(returning) {
       for (const row of app.querySelectorAll('.cmp-row')) {
         const v = agg.means[row.dataset.cat];
         if (v === null || v === undefined) continue;
-        const mark = row.querySelector('.roommark');
-        mark.style.left = `${v}%`;
-        mark.style.opacity = 1;
-        row.querySelector('.rv').textContent = ` · room ${v}`;
+        const line = row.querySelector('.roomline');
+        line.style.transform = `translateX(${v}%)`;
+        line.style.opacity = 1;
+        row.querySelector('.rv').textContent = `· room ${v}`;
       }
     } catch {
       app.querySelector('#roomn').textContent = 'Room results unavailable right now';
@@ -290,12 +332,14 @@ function statedVsRevealed() {
   return `<p class="notice">You say <b>${esc(catById[statedId].name)}</b>. Your other answers point at <b>${esc(revealed.name)}</b>.</p>`;
 }
 
-// Keyboard: number keys pick options on a laptop.
+// Keyboard: number keys pick options on a laptop; Enter moves on.
+document.addEventListener('pointerdown', () => (lastInput = 'pointer'), true);
 document.addEventListener('keydown', (e) => {
+  lastInput = 'keyboard';
   if (!quiz || !state || state.step < 0 || state.step >= quiz.questions.length) return;
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
   const k = Number(e.key);
   const buttons = app.querySelectorAll('.opt');
   if (Number.isInteger(k) && k >= 1 && k <= buttons.length) buttons[k - 1].click();
-  if (e.key === 'Enter') app.querySelector('[data-next]')?.click();
+  if (e.key === 'Enter' && !e.target.closest('button')) app.querySelector('[data-next]')?.click();
 });

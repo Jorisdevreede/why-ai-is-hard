@@ -3,49 +3,55 @@ import { DEMO, cleanRoom, newRoomCode, getMeta } from './store.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const demo = DEMO && new URLSearchParams(location.search).has('demo') ? '&demo' : '';
-const quizzes = Object.values(QUIZZES);
+const HOST_NOTE = {
+  short: 'One headline chart of the room’s top blockers. A strong opener.',
+  medium: 'Adds roles, so the screen shows where the CFOs and the CIOs disagree.',
+  large: 'A full diagnosis with a slide per question, for workshops.',
+};
 
-document.getElementById('quiz-cards').innerHTML = quizzes
+// Headline words rise one after another, once. The text is already there without JS.
+const headline = document.getElementById('headline');
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const words = headline.textContent.trim().split(/\s+/);
+  headline.setAttribute('aria-label', headline.textContent.trim());
+  headline.innerHTML = words.map((w, i) => `<span class="w" aria-hidden="true" style="--i:${i}">${esc(w)}</span>`).join(' ');
+}
+
+document.getElementById('quiz-rows').innerHTML = Object.values(QUIZZES)
   .map(
-    (q) => `<article class="card">
-      <span class="meta">${q.minutes} min · ${q.questions.length} questions</span>
-      <h3>${esc(q.title)}</h3>
-      <p>${esc(q.subtitle)}</p>
-      <div class="row"><a class="btn primary" href="play.html?q=${q.id}${demo}">Start</a><a class="btn" href="screen.html?r=OPEN&q=${q.id}${demo}">See everyone's results</a></div>
-    </article>`,
+    (q) => `<li class="quiz-row">
+      <p class="meta">${q.minutes} min · ${q.questions.length} questions</p>
+      <div><h3>${esc(q.title)}</h3><p>${esc(q.subtitle)} <span class="muted">${esc(HOST_NOTE[q.id])}</span></p></div>
+      <div class="actions-row">
+        <a class="btn primary" href="play.html?q=${q.id}${demo}">Take it</a>
+        <button class="btn" type="button" data-host="${q.id}">Host it</button>
+        <a class="link" href="screen.html?r=OPEN&amp;q=${q.id}${demo}">Everyone’s results</a>
+      </div>
+    </li>`,
   )
   .join('');
 
-document.getElementById('host-cards').innerHTML = quizzes
-  .map(
-    (q) => `<article class="card">
-      <span class="meta">${q.minutes} min for the audience</span>
-      <h3>${esc(q.title)}</h3>
-      <p>${q.id === 'short' ? 'One headline chart: the top blockers in the room. Ideal as an opener.' : q.id === 'medium' ? 'Adds roles, so the screen can show where the CFOs and the CIOs disagree.' : 'A full diagnosis with a slide per question, for workshops and longer sessions.'}</p>
-      <div class="row"><button class="btn primary" data-host="${q.id}">Open the big screen</button></div>
-    </article>`,
-  )
-  .join('');
-
-document.getElementById('host-cards').addEventListener('click', (e) => {
+document.getElementById('quiz-rows').addEventListener('click', (e) => {
   const b = e.target.closest('[data-host]');
   if (b) location.href = `screen.html?r=${newRoomCode()}&q=${b.dataset.host}${demo}`;
 });
-document.getElementById('rehearse').href = `screen.html?r=TEST&q=medium&demo`;
 
 const maxCalls = Math.max(...CATEGORIES.map((c) => c.evidence.calls));
-document.getElementById('cats').innerHTML = CATEGORIES.map((c, i) => {
+document.getElementById('reason-rows').innerHTML = CATEGORIES.map((c, i) => {
   const e = c.evidence;
   const extra = [e.b.length ? `top-16 rank ${e.b.map((r) => `#${r}`).join(', ')}` : '', e.c ? `${e.c} practitioner ${e.c === 1 ? 'story' : 'stories'}` : '']
     .filter(Boolean)
     .join(' · ');
-  return `<article class="cat">
+  return `<li class="reason">
       <span class="num">${String(i + 1).padStart(2, '0')}</span>
-      <h3>${esc(c.name)}</h3>
-      <p>${esc(c.definition)}</p>
-      <p><b>First move:</b> ${esc(c.move)}</p>
-      <div class="evidence">${e.examples.map(esc).join(' · ')}<div class="bar"><i style="width:${(100 * e.calls) / maxCalls}%"></i></div>${e.calls} call mentions${extra ? ` · ${extra}` : ''}</div>
-    </article>`;
+      <div><h3>${esc(c.name)}</h3><p class="def">${esc(c.definition)}</p></div>
+      <p class="move"><b>First move</b>${esc(c.move)}</p>
+      <div class="evidence">
+        <p class="meta">${e.calls} call mentions</p>
+        <div class="bar"><i style="transform:scaleX(${(e.calls / maxCalls).toFixed(3)})"></i></div>
+        <p class="examples">${e.examples.map(esc).join(' · ')}${extra ? `<br>${extra}` : ''}</p>
+      </div>
+    </li>`;
 }).join('');
 
 document.getElementById('join').addEventListener('submit', async (e) => {

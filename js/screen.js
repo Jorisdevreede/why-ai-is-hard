@@ -45,7 +45,8 @@ let wasWaiting = true;
 
 // ---------- join panel ----------
 const screen = $('screen');
-$('url').textContent = site.host + site.pathname.replace(/\/$/, '');
+// Break the address only after the host, never inside a word.
+$('url').innerHTML = `${esc(site.host)}/<wbr><span>${esc(site.pathname.replace(/^\/|\/$/g, ''))}</span>`;
 $('code').textContent = room;
 $('quiz-name').textContent = `${quiz.title} · ${quiz.minutes} min`;
 document.title = `${room} · ${quiz.title} · live`;
@@ -75,7 +76,7 @@ if (DEMO) {
 
 
 function setStatus(s) {
-  const text = { live: 'Live', reconnecting: 'Reconnecting', polling: 'Live (polling)', demo: 'Demo mode, this browser only' }[s] || s;
+  const text = { live: 'Live', reconnecting: 'Reconnecting', polling: 'Live (polling)', demo: 'Demo (this browser)' }[s] || s;
   $('status').textContent = text;
   $('dot').className = `dot ${s}`;
 }
@@ -174,19 +175,26 @@ function bars(container, key, items, { max = 100, unit = '%', hot = 3, compact =
   const rowH = list.clientHeight / Math.max(items.length, 1);
   sorted.forEach((it, idx) => {
     let row = list.querySelector(`[data-id="${CSS.escape(it.id)}"]`);
-    if (!row) {
+    const fresh = !row;
+    if (fresh) {
       row = document.createElement('div');
       row.className = 'bar-row';
       row.dataset.id = it.id;
       row.innerHTML = `<div class="name"></div><div class="track"><div class="fill"></div></div><div class="val"></div>`;
-      row.style.transform = `translateY(${idx * rowH}px)`;
       list.appendChild(row);
     }
+    // A view that just opened shows its values at once; only later changes in the data animate.
+    const fill = row.querySelector('.fill');
+    if (fresh) row.style.transition = fill.style.transition = 'none';
     row.style.height = `${rowH}px`;
     row.style.transform = `translateY(${idx * rowH}px)`;
     row.classList.toggle('hot', idx < hot && it.value > 0);
     row.querySelector('.name').textContent = it.label;
-    requestAnimationFrame(() => (row.querySelector('.fill').style.width = `${Math.min(100, (100 * it.value) / max)}%`));
+    fill.style.clipPath = `inset(0 ${100 - Math.min(100, (100 * it.value) / max)}% 0 0 round 0.5vw)`;
+    if (fresh) {
+      row.getBoundingClientRect();
+      row.style.transition = fill.style.transition = '';
+    }
     row.querySelector('.val').innerHTML = `${Math.round(it.value)}${unit}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}`;
   });
 }
@@ -318,7 +326,7 @@ function renderVoices() {
   const items = agg.questions[textQ.id].items || [];
   heading(textQ.prompt, `${items.length} ${items.length === 1 ? 'answer' : 'answers'} so far`);
   if (!ui.reveal) {
-    view.innerHTML = `<div class="veil"><b>${items.length} answers waiting</b>Press V to show them on screen.</div>`;
+    view.innerHTML = `<div class="veil"><b>${items.length} ${items.length === 1 ? 'answer' : 'answers'} waiting</b>Press V to show them on screen.</div>`;
     return;
   }
   view.innerHTML = `<div class="voices">${items
