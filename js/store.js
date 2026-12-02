@@ -128,10 +128,11 @@ export async function createMeta(room, q) {
     }
     return;
   }
+  if (await getMeta(room)) return;
   try {
     await send(`${DB_URL}/rooms/${room}/meta.json`, { method: 'PUT', body: JSON.stringify({ q, ts: { '.sv': 'timestamp' } }) }, 2);
   } catch {
-    /* room already exists */
+    /* someone created it in the meantime */
   }
 }
 

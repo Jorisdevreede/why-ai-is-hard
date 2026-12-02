@@ -170,7 +170,7 @@ function bars(container, key, items, { max = 100, unit = '%', hot = 3, compact =
     list.dataset.key = key;
     container.appendChild(list);
   }
-  const sorted = [...items].sort((a, b) => b.value - a.value || a.order - b.order);
+  const sorted = [...items].sort((a, b) => b.value - a.value || (b.tie || 0) - (a.tie || 0) || a.order - b.order);
   const rowH = list.clientHeight / Math.max(items.length, 1);
   sorted.forEach((it, idx) => {
     let row = list.querySelector(`[data-id="${CSS.escape(it.id)}"]`);
@@ -210,7 +210,7 @@ function renderTop() {
   bars(
     view,
     'top',
-    opts.map((o) => ({ id: o.id, label: o.label, value: o.pct, order: o.order, sub: t.answered ? `${Math.round((100 * o.first) / t.answered)}% first` : '' })),
+    opts.map((o) => ({ id: o.id, label: o.label, value: o.pct, tie: o.first, order: o.order, sub: t.answered ? `${Math.round((100 * o.first) / t.answered)}% first` : '' })),
   );
 }
 
@@ -258,6 +258,7 @@ function renderQuestion() {
       id: o.id,
       label: q.options[i].label,
       value: o.pct,
+      tie: o.first,
       order: i,
       sub: q.type === 'rank' && t.answered ? `${Math.round((100 * o.first) / t.answered)}% first` : '',
     }));
@@ -349,7 +350,7 @@ function buildInsights() {
   const out = [];
   if (rankQ) {
     const t = agg.questions[rankQ.id];
-    const sorted = t.options.map((o, i) => ({ ...o, label: optionLabel(rankQ.options[i]) })).sort((a, b) => b.pct - a.pct);
+    const sorted = t.options.map((o, i) => ({ ...o, label: optionLabel(rankQ.options[i]) })).sort((a, b) => b.pct - a.pct || b.first - a.first);
     if (sorted[0].pct) out.push(`${sorted[0].pct}% of this room put “${sorted[0].label}” in their top three.`);
     const last = sorted[sorted.length - 1];
     out.push(`Least named: “${last.label}”. Solved, or not noticed yet?`);
