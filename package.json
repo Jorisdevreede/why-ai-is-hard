@@ -1,0 +1,9 @@
+{
+  "name": "why-ai-is-hard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/check.mjs",
+    "serve": "python3 test/serve.py 8765"
+  }
+}

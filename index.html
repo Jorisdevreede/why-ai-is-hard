@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script>
+    // Joining links (?r=CODE) go straight to the quiz.
+    if (new URLSearchParams(location.search).has('r')) location.replace('play.html' + location.search);
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Nine reasons AI is hard at enterprise companies, and a live quiz for executive audiences: scan, answer, see the room.">
+  <meta property="og:title" content="Why is AI hard at your company?">
+  <meta property="og:description" content="Nine reasons, from almost 1,700 conversations with enterprise AI leaders. Take the quiz, see how your peers compare.">
+  <meta name="theme-color" content="#f5f2ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101216" media="(prefers-color-scheme: dark)">
+  <title>Why is AI hard at your company?</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23e0492a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="home">
+    <header class="top">
+      <span class="mark"><b></b>Why is AI hard here?</span>
+      <a href="#host">Run it at your event</a>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">For leadership teams and conference rooms</p>
+      <h1>Why is AI hard at your company?</h1>
+      <p>Nine reasons, distilled from almost 1,700 conversations with enterprise AI leaders. The bottleneck is rarely the model. Find out which one is yours, and how the room compares.</p>
+      <form class="join-box" id="join">
+        <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code" aria-label="Room code">
+        <button class="btn primary" type="submit">Join</button>
+      </form>
+      <p class="fine" id="join-msg"></p>
+    </section>
+
+    <section class="section" id="take">
+      <h2>Take it now</h2>
+      <p class="sub">No room code? Answer on your own and see how you compare with everyone else who took it.</p>
+      <div class="cards" id="quiz-cards"></div>
+    </section>
+
+    <section class="section" id="host">
+      <h2>Run it at your event</h2>
+      <p class="sub">Open the big screen on the projector. It shows a QR code and a room code; the audience answers on their phones, and the results build up live while you talk. Results appear after three answers, so nobody's answers stand alone.</p>
+      <div class="cards" id="host-cards"></div>
+      <p class="fine" style="margin-top:16px">On the big screen: <b>→</b> or a presentation clicker steps through the views, <b>P</b> pauses updates while you talk, <b>V</b> reveals the free-text answers, <b>Q</b> hides the QR code, <b>H</b> shows every key. Rehearse first with <a id="rehearse" href="#">a demo room</a> that only lives in your browser.</p>
+    </section>
+
+    <section class="section" id="reasons">
+      <h2>The nine reasons</h2>
+      <p class="sub">Every pain point from the sources lands in exactly one of these. The bar shows how often a category came up in a list of 103 pain points ranked by call count.</p>
+      <div class="cats" id="cats"></div>
+    </section>
+
+    <footer>
+      <p><b>Sources and method.</b> The categories merge two public analyses of enterprise AI sales and discovery calls (103 pain points with call counts, and the top 16 themes of 1,689 calls from the last 90 days) with a practitioner's account from a non-tech company. Several AI models drafted taxonomies and quizzes independently from the same sources; the result combines the strongest parts of each.</p>
+      <p><b>Privacy.</b> Names are optional. Answers are stored per room and shown only as totals; groups under three people stay hidden.</p>
+    </footer>
+  </div>
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>

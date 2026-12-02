@@ -1,0 +1,95 @@
+# Why is AI hard at your company?
+
+A live audience quiz for executive events. The speaker opens the big screen, the room scans a QR code,
+answers on their phones (with a name, a handle, or anonymously), and the combined results build up on the
+screen while the speaker talks.
+
+**Live:** https://jorisdevreede.github.io/why-ai-is-hard/
+
+## The nine reasons
+
+The quiz rests on nine categories that merge two public analyses of enterprise AI sales and discovery calls
+(103 pain points with call counts, and the top 16 themes of 1,689 calls) with a practitioner's account from a
+non-tech company. Every source item sits in exactly one category.
+
+| # | Category | What it means | Call mentions |
+|---|----------|---------------|--------------:|
+| 1 | No builders, no time | Too few people who can build AI, hard to hire, and the day job eats the rest | 123 |
+| 2 | Stuck in pilot | Demos come fast; accuracy, trust, testing and release keep AI from going live | 174 |
+| 3 | Data isn't ready | Scattered, inconsistent data, no trusted source, know-how in people's heads | 88 |
+| 4 | Old systems, manual work | Core systems AI can't plug into, so people re-key and copy-paste by hand | 222 |
+| 5 | Security and legal brakes | Security, privacy, legal and contract reviews that slow or block AI | 98 |
+| 6 | People don't use it | AI used as a search box, thin skills, resistance, fear for jobs | 66 |
+| 7 | No owner, no plan | Mandates without direction, idea lists without choices, everyone building their own | 111 |
+| 8 | Can't prove the payoff | No before-numbers, unpredictable bills, investors wanting results | 94 |
+| 9 | Vendor hype and lock-in | AI-washing, demos that never ship, hourly billing, lock-in | 134 |
+
+Several AI models drafted taxonomies and quizzes independently from the same sources; the version here
+combines the strongest parts of each.
+
+## Three quizzes
+
+| Quiz | Time | Questions | Best for |
+|------|------|-----------|----------|
+| The 60-second AI confession | 1 min | 4 | An opener: one headline chart of the room's top blockers |
+| The AI reality check | 3 min | 10 | Keynotes: adds roles, so the screen shows where CFOs and CIOs disagree |
+| The full AI diagnosis | 7 min | 24 | Workshops: a full diagnosis with a slide per question |
+
+Every quiz opens with the same "top three blockers" question, so rooms can be compared across versions.
+Each answer adds 0 to 100 "pain" to one or more categories; each participant ends with a profile against
+the room, their biggest blocker and a concrete first move.
+
+## Running it at an event
+
+1. Open the site, pick a quiz under **Run it at your event** and click **Open the big screen**. This creates
+   a room code and shows a QR code. Put that window on the projector and press **F** for full screen.
+2. The audience scans and answers. Results appear after three answers, so nobody's answers stand alone.
+3. Step through the views with **→** or a presentation clicker: top blockers, pain profile, question by
+   question, by role, and the free-text answers.
+
+| Key | Action |
+|-----|--------|
+| → / Space / clicker | next view or question |
+| ← | previous |
+| 1–5 | jump to a view |
+| P | pause updates while you talk |
+| V | reveal the free-text answers (hidden by default) |
+| N | names in the ticker on or off |
+| Q | hide or show the QR panel |
+| A | auto-rotate views |
+| L | light screen for washed-out projectors |
+| E | download all answers as CSV |
+| H | show the keys |
+
+Rehearse with `screen.html?r=TEST&q=medium&demo`: demo mode keeps everything in your browser and adds a
+button that fills the room with test answers.
+
+## How it works
+
+Plain HTML, CSS and JavaScript modules, no build step, hosted on GitHub Pages. Answers go to a Firebase
+Realtime Database over its REST API; the big screen follows the room over Server-Sent Events, so no SDK is
+loaded. Phones only write once and read once, which keeps the free plan's 100-connection limit for the
+screen. Answers that fail to send on bad conference wifi stay on the phone and are retried.
+
+- `index.html`: landing page, join with a code, host a room, the nine categories
+- `play.html`: the phone quiz and the personal result
+- `screen.html`: the big screen
+- `js/quizzes.js`: categories, quizzes and insight lines (edit content here)
+- `js/score.js`: scoring and room aggregation
+- `js/store.js`: the database layer and demo mode
+- `database.rules.json`: write-once answers, size limits, no listing of rooms
+
+## Local development
+
+```sh
+python3 test/serve.py 8765   # http://127.0.0.1:8765/?demo
+node test/check.mjs          # checks quiz definitions and scoring
+```
+
+With `DB_URL` empty in `js/config.js`, or `?demo` in the URL, the app runs in demo mode.
+
+## Your own database
+
+1. Create a Firebase project and a Realtime Database (`firebase database:instances:create`).
+2. Deploy the rules: `firebase deploy --only database --project <id>`.
+3. Put the database URL in `js/config.js`.
