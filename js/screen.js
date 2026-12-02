@@ -41,6 +41,7 @@ let agg = aggregate(quiz, CATEGORIES, []);
 let seen = null;
 let insights = [];
 let insightIdx = 0;
+let wasWaiting = true;
 
 // ---------- join panel ----------
 const screen = $('screen');
@@ -87,7 +88,12 @@ function recompute() {
   $('count').textContent = agg.n;
   $('count-label').textContent = agg.n === 1 ? 'answer' : 'answers';
   insights = buildInsights();
-  if (!$('insight').textContent) rotateInsight();
+  // While waiting, keep the count line current; once results show, swap it out at once.
+  if (agg.n < MIN || wasWaiting || !$('insight').textContent) {
+    insightIdx = -1;
+    rotateInsight();
+  }
+  wasWaiting = agg.n < MIN;
   scheduleRender();
 }
 

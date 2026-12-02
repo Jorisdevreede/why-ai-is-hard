@@ -24,8 +24,8 @@ non-tech company. Every source item sits in exactly one category.
 | 8 | Can't prove the payoff | No before-numbers, unpredictable bills, investors wanting results | 94 |
 | 9 | Vendor hype and lock-in | AI-washing, demos that never ship, hourly billing, lock-in | 134 |
 
-Several AI models drafted taxonomies and quizzes independently from the same sources; the version here
-combines the strongest parts of each.
+Three AI models (Claude Opus, OpenAI GPT and xAI Grok) drafted taxonomies and quizzes independently from the
+same sources. Two of the three landed on these nine categories; the quizzes combine the strongest questions of each.
 
 ## Three quizzes
 

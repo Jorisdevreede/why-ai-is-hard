@@ -301,7 +301,7 @@ const large = {
     likert('ownership', 'Every department builds its own AI, and nobody shares.'),
     likert('payoff', "I could show the board AI's savings in hard numbers today.", false),
     likert('payoff', 'Our AI bill surprises me more than our AI results.'),
-    likert('vendors', 'Our AI contracts make changing supplier feel like a divorce.'),
+    likert('vendors', "We're stuck deciding whether to build, buy or partner."),
     {
       type: 'single',
       prompt: 'Our AI vendors and partners mostly…',
