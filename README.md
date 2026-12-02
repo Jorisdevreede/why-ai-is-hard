@@ -42,12 +42,19 @@ gets the next move for their level.
 | Quiz | Time | Questions | Best for |
 |------|------|-----------|----------|
 | The 60-second AI confession | 1 min | 5 | An opener: one headline chart of the room's top blockers |
-| The AI reality check | 3 min | 11 | Keynotes: adds roles, so the screen shows where CFOs and CIOs disagree |
+| The AI reality check | 2 min | 7 | **The conference format**: role, level, top three, pilot, clicks, sharing, ownership |
 | The full AI diagnosis | 7 min | 25 | Workshops: a full diagnosis with a slide per question |
 
-Every quiz opens with the same "top three blockers" question, so rooms can be compared across versions.
-Each answer adds 0 to 100 "pain" to one or more categories; each participant ends with a profile against
-the room, their biggest blocker and a concrete first move.
+Every quiz has the same "top three blockers" question, so rooms can be compared across versions. Each participant
+ends with a profile against the room, their biggest blocker, a concrete first move, and their company's level
+with the next move for it.
+
+**How the scores work.** Each answer adds pain to one or more reasons. Questions differ in how directly they ask
+about a reason ("how many clicks" carries platform pain in most answers; "top three of ten" leaves most reasons
+unpicked), so every reason is put on one scale: 0 = no pain, **50 = where random answers land**, 100 = all pain.
+A room of random answers therefore comes out flat at 50 instead of spiking on whatever the quiz asks about most;
+`test/check.mjs` holds that line. The pain profile draws 50 as a dashed line, and the role heatmap only colours
+pain above it.
 
 ## Running it at an event
 
@@ -71,8 +78,19 @@ the room, their biggest blocker and a concrete first move.
 | E | download all answers as CSV |
 | H | show the keys |
 
-Rehearse with `screen.html?r=TEST&q=medium&demo`: demo mode keeps everything in your browser and adds a
-button that fills the room with test answers.
+### Rehearsing with simulated executives
+
+Open a rehearsal room from the landing page (or add `&sim` to any big-screen address) and press **S**: 50
+simulated executives, mostly CEOs and CIOs, answer over 45 seconds through the live database, exactly like phones.
+They are coherent rather than random: each has a role and a company level, single-player companies struggle more
+with access and permission, multiplayer ones with ownership, pilots and team skills, CEOs lean to payoff and
+vendors, CIOs to systems, data and security. The status line says how many answers are simulated.
+
+- `&simn=80` changes the number, `&simsec=10` the duration (0 = all at once).
+- From a terminal, e.g. with the screen open on another machine:
+  `node tools/simulate.mjs <ROOM> --n 50 --seconds 45 [--quiz medium] [--mix ceo:20,cio:20,cfo:4,coo:3,cdo:3]`
+- Remove a rehearsal room afterwards: `npx firebase-tools database:remove /rooms/<ROOM> --project why-ai-is-hard-live --force`
+- Offline: `screen.html?r=TEST&q=medium&demo` keeps everything in your browser.
 
 ## How it works
 

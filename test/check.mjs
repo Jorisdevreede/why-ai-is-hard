@@ -51,5 +51,62 @@ for (const quiz of Object.values(QUIZZES)) {
   // Malformed rows are ignored.
   if (normalise({ a: { q: quiz.id, a: 'not json' }, b: { q: quiz.id, a: '[1]' }, c: null }, quiz).length) fail('malformed rows kept', quiz.id);
 }
+// Fairness: a room that answers completely at random must not single out a category just because the quiz
+// asks about it more directly. Category means should come out roughly flat.
+for (const quiz of Object.values(QUIZZES)) {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const pickN = (opts, n) => {
+    const pool = [...opts];
+    const out = [];
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0].id);
+    return out;
+  };
+  const rows = {};
+  for (let i = 0; i < 3000; i++) {
+    const a = {};
+    for (const q of quiz.questions) {
+      if (q.type === 'text') continue;
+      if (q.type === 'single') a[q.id] = q.options[Math.floor(rand() * q.options.length)].id;
+      if (q.type === 'rank') a[q.id] = pickN(q.options, q.max);
+      if (q.type === 'multi') a[q.id] = pickN(q.options, 1 + Math.floor(rand() * q.max));
+      if (q.type === 'likert') a[q.id] = 1 + Math.floor(rand() * 5);
+      if (q.type === 'scale') a[q.id] = Math.floor(rand() * 11);
+    }
+    rows[`r${i}`] = { q: quiz.id, d: `r${i}`, a: JSON.stringify(a), ts: i };
+  }
+  const means = aggregate(quiz, CATEGORIES, normalise(rows, quiz)).means;
+  const vals = Object.values(means);
+  const spread = Math.max(...vals) - Math.min(...vals);
+  console.log(`${quiz.id}: random room profile ${JSON.stringify(means)} (spread ${spread})`);
+  if (spread > 12) fail('random answers single out a category', quiz.id, JSON.stringify(means));
+}
+
+// The simulator must tell a coherent story on the conference quiz.
+{
+  const quiz = QUIZZES.medium;
+  let seed = 42;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const rows = Object.fromEntries(simulate(quiz, CATEGORIES, 600, { rand }).map((r, i) => [`s${i}`, { ...r, ts: i }]));
+  const people = aggregate(quiz, CATEGORIES, normalise(rows, quiz)).people;
+  const modeQ = quiz.questions.find((q) => q.context === 'mode');
+  const roleQ = quiz.questions.find((q) => q.context === 'role');
+  const avg = (group, cat) => group.reduce((a, p) => a + p.scores[cat], 0) / group.length;
+  const levelOf = (p) => modeQ.options.find((o) => o.id === p.answers[modeQ.id]).level;
+  const single = people.filter((p) => [1, 2].includes(levelOf(p)));
+  const multi = people.filter((p) => levelOf(p) >= 3);
+  const ceo = people.filter((p) => p.answers[roleQ.id] === 'a');
+  const cio = people.filter((p) => p.answers[roleQ.id] === 'd');
+  const facts = [
+    ['multiplayers feel less platform pain than single players', avg(multi, 'platform') < avg(single, 'platform')],
+    ['multiplayers feel more pilot pain than single players', avg(multi, 'pilot') > avg(single, 'pilot')],
+    ['CIOs feel more systems pain than CEOs', avg(cio, 'systems') > avg(ceo, 'systems')],
+    ['CEOs feel more payoff pain than CIOs', avg(ceo, 'payoff') > avg(cio, 'payoff')],
+    ['simulated device ids fit the database rule', Object.values(rows).every((r) => r.d.length <= 32 && r.d.startsWith('sim-'))],
+  ];
+  for (const [what, ok] of facts) if (!ok) fail('simulator:', what);
+  console.log(`simulator: ${people.length} people, ${single.length} single player, ${multi.length} multiplayer, ${ceo.length} CEOs, ${cio.length} CIOs`);
+}
+
 console.log(problems ? `${problems} problem(s)` : 'all checks passed');
 process.exit(problems ? 1 : 0);

@@ -1,7 +1,7 @@
 import { CATEGORIES, QUIZZES } from './quizzes.js';
-import { DEMO, cleanRoom, subscribe, createMeta, demoInsert } from './store.js';
-import { normalise, aggregate } from './score.js';
-import { simulate } from './simulate.js';
+import { DEMO, cleanRoom, subscribe, createMeta, demoInsert, submit } from './store.js';
+import { normalise, aggregate, groupProfile } from './score.js';
+import { simulate, arrivals } from './simulate.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -64,22 +64,61 @@ $('tabs').addEventListener('click', (e) => {
   if (b) setView(b.dataset.view);
 });
 
-if (DEMO) {
+// Rehearsal: ?sim (or demo mode) adds a button that fills the room with simulated executives.
+// In live mode they go through the real database, exactly like phones; ?simsec sets how long it takes.
+const SIM = DEMO || params.has('sim');
+const SIM_COUNT = Math.min(200, Math.max(1, Number(params.get('simn')) || 50));
+const SIM_SECONDS = Math.max(0, Number(params.get('simsec') ?? 45));
+let simRun = null;
+if (SIM) {
+  screen.classList.add('has-sim');
   document.body.insertAdjacentHTML(
     'beforeend',
-    `<div class="demo-bar"><button id="sim">+10 test answers (S)</button><button id="sim-reset">Empty room</button></div>`,
+    `<div class="demo-bar"><button id="sim">Simulate ${SIM_COUNT} executives (S)</button>${DEMO ? '<button id="sim-reset">Empty room</button>' : ''}</div>`,
   );
-  $('sim').addEventListener('click', addTestAnswers);
-  $('sim-reset').addEventListener('click', () => {
+  $('sim').addEventListener('click', runSimulation);
+  $('sim-reset')?.addEventListener('click', () => {
     localStorage.removeItem(`wah:demo:${room}`);
     location.reload();
   });
 }
 
+async function runSimulation() {
+  if (simRun) {
+    simRun.stop = true;
+    return;
+  }
+  const run = (simRun = { stop: false, done: 0 });
+  const button = $('sim');
+  const label = () => (button.textContent = simRun ? `Simulating ${run.done}/${SIM_COUNT} · stop` : `Simulate ${SIM_COUNT} executives (S)`);
+  const batch = simulate(quiz, CATEGORIES, SIM_COUNT);
+  if (DEMO && SIM_SECONDS === 0) {
+    demoInsert(room, batch);
+    run.done = batch.length;
+  } else {
+    const times = arrivals(batch.length, SIM_SECONDS);
+    const start = performance.now();
+    label();
+    for (let i = 0; i < batch.length && !run.stop; i++) {
+      const wait = times[i] - (performance.now() - start);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      if (run.stop) break;
+      if (DEMO) demoInsert(room, [batch[i]]);
+      else submit(room, batch[i]).catch(() => {});
+      run.done = i + 1;
+      label();
+    }
+  }
+  simRun = null;
+  label();
+}
 
+let liveStatus = DEMO ? 'demo' : 'Connecting';
 function setStatus(s) {
+  liveStatus = s;
   const text = { live: 'Live', reconnecting: 'Reconnecting', polling: 'Live (polling)', demo: 'Demo (this browser)' }[s] || s;
-  $('status').textContent = text;
+  const simulated = agg.people.filter((p) => p.sim).length;
+  $('status').textContent = simulated ? `${text} · ${simulated} simulated` : text;
   $('dot').className = `dot ${s}`;
 }
 
@@ -90,6 +129,7 @@ function recompute() {
   agg = aggregate(quiz, CATEGORIES, people);
   $('count').textContent = agg.n;
   $('count-label').textContent = agg.n === 1 ? 'answer' : 'answers';
+  setStatus(liveStatus);
   insights = buildInsights();
   // While waiting, keep the count line current; once results show, swap it out at once.
   if (agg.n < MIN || wasWaiting || !$('insight').textContent) {
@@ -165,12 +205,12 @@ function waiting(view) {
 
 // Sorted horizontal bars that animate into their new order on every update.
 // sort: false keeps the given order (an ordered scale); an item's own `hot` overrides the top-N highlight.
-function bars(container, key, items, { max = 100, unit = '%', hot = 3, compact = false, sort = true } = {}) {
+function bars(container, key, items, { max = 100, unit = '%', hot = 3, compact = false, sort = true, reference = false } = {}) {
   let list = container.querySelector(`.bars[data-key="${key}"]`);
   if (!list) {
     container.innerHTML = '';
     list = document.createElement('div');
-    list.className = `bars${compact ? ' compact' : ''}`;
+    list.className = `bars${compact ? ' compact' : ''}${reference ? ' reference' : ''}`;
     list.dataset.key = key;
     container.appendChild(list);
   }
@@ -231,10 +271,10 @@ function renderProfile() {
   const best = [...items].sort((a, b) => b.value - a.value)[0];
   heading(
     agg.n >= MIN ? `Hottest spot: ${best.label}` : "The room's pain profile",
-    'Average pain per category from every answer, 0 = no problem, 100 = everyone in pain.',
+    'Pain per reason on one scale: 0 = none, 50 = where random answers land (the line), 100 = everyone in full pain.',
   );
   if (waiting(view)) return;
-  bars(view, 'profile', items, { unit: '' });
+  bars(view, 'profile', items, { unit: '', reference: true });
 }
 
 function renderQuestion() {
@@ -282,12 +322,7 @@ function roleRows() {
   return roleQ.options
     .map((o) => {
       const group = agg.people.filter((p) => p.answers[roleQ.id] === o.id);
-      const means = {};
-      for (const c of CATEGORIES) {
-        const vals = group.map((p) => p.scores[c.id]).filter((v) => v !== null);
-        means[c.id] = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
-      }
-      return { opt: o, n: group.length, means };
+      return { opt: o, n: group.length, means: groupProfile(quiz, CATEGORIES, group) };
     })
     .filter((r) => r.n >= MIN);
 }
@@ -297,14 +332,15 @@ function renderRoles() {
   const gap = agg.groups?.gap;
   heading(
     'Where each seat at the table feels it',
-    gap ? gapSentence(gap) : 'Average pain per category for each role, 0 to 100.',
+    gap ? gapSentence(gap) : 'Pain per reason for each role: 50 = where random answers land; colour shows pain above that.',
   );
   if (waiting(view)) return;
   const rr = roleRows();
   const cell = (v, isMax) =>
     v === null
       ? '<td></td>'
-      : `<td class="${isMax ? 'max' : ''}" style="background:color-mix(in srgb, var(--s-hot) ${Math.min(100, Math.round(v * 1.5))}%, var(--s-track));color:${v > 40 ? '#111' : 'var(--s-ink)'}">${v}</td>`;
+      : // only pain above chance (50) gets colour; at or below chance the cell stays neutral
+        `<td class="${isMax ? 'max' : ''}" style="background:color-mix(in srgb, var(--s-hot) ${Math.max(0, Math.min(100, Math.round((v - 50) * 2.4)))}%, var(--s-track));color:${v > 72 ? '#111' : 'var(--s-ink)'}">${v}</td>`;
   const row = (label, n, means, cls = '') => {
     const top = Math.max(...CATEGORIES.map((c) => means[c.id] ?? -1));
     return `<tr class="${cls}"><th class="rowh">${esc(label)}<small>${n} ${n === 1 ? 'answer' : 'answers'}</small></th>${CATEGORIES.map((c) => cell(means[c.id], means[c.id] === top && top > 0)).join('')}</tr>`;
@@ -420,10 +456,10 @@ function modeSplit() {
     if (people.length < MIN) return { n: people.length, top: null };
     // What this group feels more than the room does. Comparing against the room cancels out categories that
     // score high for everyone simply because the quiz asks about them more directly.
+    const means = groupProfile(quiz, CATEGORIES, people);
     const top = CATEGORIES.map((c) => {
-      const vals = people.map((p) => p.scores[c.id]).filter((v) => v !== null);
-      const m = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-      return { c, m: m === null || agg.means[c.id] === null ? -Infinity : Math.round(m - agg.means[c.id]) };
+      const m = means[c.id];
+      return { c, m: m === null || agg.means[c.id] === null ? -Infinity : m - agg.means[c.id] };
     })
       .sort((a, b) => b.m - a.m)
       .filter((x) => x.m > 0)
@@ -541,7 +577,7 @@ function toggleHelp() {
     ['L', 'light or dark screen'],
     ['F', 'full screen'],
     ['E', 'download answers (CSV)'],
-    ...(DEMO ? [['S', 'add 10 test answers']] : []),
+    ...(SIM ? [['S', `simulate ${SIM_COUNT} executives (again to stop)`]] : []),
   ]
     .map(([k, v]) => `<div><kbd>${k}</kbd>${esc(v)}</div>`)
     .join('');
@@ -572,7 +608,7 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'l') screen.classList.toggle('light');
   else if (k === 'f') (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
   else if (k === 'e') exportCsv();
-  else if (k === 's' && DEMO) addTestAnswers();
+  else if (k === 's' && SIM) runSimulation();
   else if (k === 'h' || k === '?') toggleHelp();
   else return;
   ui.idle = 0;
@@ -583,9 +619,6 @@ window.addEventListener('resize', () => {
   render();
 });
 
-function addTestAnswers() {
-  demoInsert(room, simulate(quiz, CATEGORIES, 10));
-}
 
 function exportCsv() {
   const head = ['time', 'name', ...(roleQ ? ['role'] : []), ...CATEGORIES.map((c) => c.id), 'answers'];

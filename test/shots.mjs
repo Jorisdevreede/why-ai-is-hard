@@ -23,15 +23,13 @@ async function page(width, height, opts = {}) {
 }
 const shot = (p, name, full = false) => p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86, fullPage: full });
 
-async function seed(p, room, quiz, times) {
-  await p.goto(`${base}/screen.html?r=${room}&q=${quiz}&demo`);
+// Fills a demo room with `tens` × 10 simulated executives at once (the simulator, without its trickle).
+async function seed(p, room, quiz, tens) {
+  await p.goto(`${base}/screen.html?r=${room}&q=${quiz}&demo&simsec=0&simn=${tens * 10}`);
   await p.evaluate((r) => localStorage.removeItem(`wah:demo:${r}`), room);
   await p.reload();
-  for (let i = 0; i < times; i++) {
-    await p.keyboard.press('s');
-    await wait(120);
-  }
-  await wait(1200);
+  await p.keyboard.press('s');
+  await wait(1500);
 }
 
 if (only === 'all' || only === 'hero') {
@@ -58,30 +56,33 @@ if (only === 'all' || only === 'hero') {
 
 if (only === 'all' || only === 'screen') {
   const p = await page(1600, 900);
-  await seed(p, 'SHOT', 'medium', 3);
+  await seed(p, 'SHOT', 'medium', 5); // 50 simulated executives
   await shot(p, 'screen-1-top');
-  // medium views: 1 top, 2 single vs multi, 3 profile, 4 per question, 5 roles, 6 voices
+  // conference quiz views: 1 top, 2 single vs multi, 3 profile, 4 per question, 5 roles
   for (const [key, name] of [['2', 'screen-2-modes'], ['3', 'screen-3-profile'], ['5', 'screen-5-roles']]) {
     await p.keyboard.press(key);
     await wait(500);
     await shot(p, name);
   }
   await p.keyboard.press('4');
-  for (let i = 0; i < 7; i++) await p.keyboard.press('ArrowRight');
+  for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight');
   await wait(400);
-  await shot(p, 'screen-4-likert');
-  await p.keyboard.press('ArrowRight');
-  await p.keyboard.press('ArrowRight');
-  await wait(400);
-  await shot(p, 'screen-4-multi');
-  await p.keyboard.press('6');
-  await p.keyboard.press('v');
-  await wait(400);
-  await shot(p, 'screen-5-voices');
+  await shot(p, 'screen-4-clicks');
   await p.keyboard.press('1');
   await p.keyboard.press('l');
   await wait(400);
   await shot(p, 'screen-light');
+  // the long quiz has the agreement statements and free text
+  const l = await page(1600, 900);
+  await seed(l, 'SHOTL', 'large', 4);
+  await l.keyboard.press('4');
+  for (let i = 0; i < 15; i++) await l.keyboard.press('ArrowRight');
+  await wait(400);
+  await shot(l, 'screen-large-likert');
+  await l.keyboard.press('6');
+  await l.keyboard.press('v');
+  await wait(400);
+  await shot(l, 'screen-large-voices');
 }
 
 if (only === 'all' || only === 'home') {
@@ -110,7 +111,7 @@ if (only === 'all' || only === 'phone') {
     if (scheme === 'light') await shot(m, 'phone-1-intro');
     await m.fill('#name', 'Joris');
     await m.click('#start button');
-    // medium: role, mode, top three, pilot, owner, clicks, share, frozen, board savings, heard, if only
+    // medium, the conference quiz: role, level, top three, pilot, clicks, share, owner
     const tap = async (i, pause = 450) => {
       await m.click(`.opt >> nth=${i}`);
       await wait(pause);
@@ -123,19 +124,11 @@ if (only === 'all' || only === 'phone') {
     await m.click('[data-next]');
     await wait(300);
     await tap(5); // works for one person, not for the team
-    await tap(2); // everyone, so no one
     await shot(m, `phone-4-clicks-${scheme}`);
     await tap(3); // no approved one
+    await shot(m, `phone-5-share-${scheme}`);
     await tap(2); // stays on their laptop
-    await shot(m, `phone-5-likert-${scheme}`);
-    await tap(3);
-    await tap(1);
-    await tap(4, 60);
-    await tap(1, 60);
-    await m.click('[data-next]');
-    await wait(300);
-    await m.fill('#txt', 'someone owned the data.');
-    await m.click('[data-next]');
+    await tap(2); // everyone, so no one
     await wait(1500);
     const width = await m.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     if (width[0] > width[1]) errors.push(`result page scrolls sideways: ${width[0]}px content on a ${width[1]}px screen`);

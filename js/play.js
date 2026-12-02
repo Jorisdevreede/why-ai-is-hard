@@ -283,6 +283,7 @@ async function renderResult(returning) {
           )
           .join('')}
       </div>
+      <p class="fine">Scores run from 0 (no pain) to 100 (all pain); 50 is where random answers would land, so every reason starts from the same line.</p>
       <div class="more">
         ${others.map((q) => `<a class="btn block" href="?r=${room}&q=${q.id}${demoParam}">Also try: ${esc(q.title)} · ${q.minutes} min</a>`).join('')}
         <button class="link" id="retake" type="button">Change my answers</button>

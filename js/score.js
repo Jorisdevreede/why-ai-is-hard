@@ -47,7 +47,8 @@ export function contribution(q, ans) {
 // count as a zero with a reduced weight. A ranked top three is an explicit comparison, so it keeps full weight.
 const MISS_WEIGHT = { single: 0.3, multi: 0.5, rank: 1 };
 
-export function scoreAnswers(quiz, categories, answers) {
+// A person's raw pain per category, 0..1 (null when no answered question touches it).
+export function rawScores(quiz, categories, answers) {
   const sums = {};
   const weights = {};
   for (const q of quiz.questions) {
@@ -60,9 +61,72 @@ export function scoreAnswers(quiz, categories, answers) {
       weights[c] = (weights[c] || 0) + w;
     }
   }
-  const scores = {};
-  for (const cat of categories) scores[cat.id] = weights[cat.id] ? Math.round((100 * sums[cat.id]) / weights[cat.id]) : null;
-  return scores;
+  return Object.fromEntries(categories.map((c) => [c.id, weights[c.id] ? sums[c.id] / weights[c.id] : null]));
+}
+
+// What a room answering at random would score per category on this quiz. Questions differ a lot: in a
+// "how many clicks" question most options carry some platform pain, while in a "top three of ten" question most
+// categories go unpicked. Uncorrected, whichever category a quiz asks about most directly tops every chart.
+// So every score sits on one scale per category: 0 = no pain, 50 = what random answers give, 100 = all pain.
+const chance = new WeakMap();
+export function chanceProfile(quiz, categories) {
+  if (chance.has(quiz)) return chance.get(quiz);
+  let seed = 20261202;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const pickN = (opts, n) => {
+    const pool = [...opts];
+    const out = [];
+    while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0].id);
+    return out;
+  };
+  const sums = {};
+  const counts = {};
+  for (let i = 0; i < 2000; i++) {
+    const a = {};
+    for (const q of quiz.questions) {
+      if (q.context || q.type === 'text') continue;
+      if (q.type === 'single') a[q.id] = q.options[Math.floor(rand() * q.options.length)].id;
+      else if (q.type === 'rank') a[q.id] = pickN(q.options, q.max);
+      else if (q.type === 'multi') a[q.id] = pickN(q.options, 1 + Math.floor(rand() * q.max));
+      else if (q.type === 'likert') a[q.id] = 1 + Math.floor(rand() * 5);
+      else if (q.type === 'scale') a[q.id] = Math.floor(rand() * 11);
+    }
+    const raw = rawScores(quiz, categories, a);
+    for (const [c, v] of Object.entries(raw)) {
+      if (v === null) continue;
+      sums[c] = (sums[c] || 0) + v;
+      counts[c] = (counts[c] || 0) + 1;
+    }
+  }
+  const profile = Object.fromEntries(categories.map((c) => [c.id, counts[c.id] ? sums[c.id] / counts[c.id] : 0]));
+  chance.set(quiz, profile);
+  return profile;
+}
+
+// Linear from 0 to chance (0..50) and from chance to full pain (50..100): nothing is clipped.
+const beyondChance = (raw, base) => {
+  if (raw === null) return null;
+  if (base <= 0) return Math.round(100 * raw);
+  if (base >= 1) return Math.round(50 * raw);
+  return Math.round(raw <= base ? (50 * raw) / base : 50 + (50 * (raw - base)) / (1 - base));
+};
+
+// One person's profile, 0..100 per category.
+export function scoreAnswers(quiz, categories, answers) {
+  const raw = rawScores(quiz, categories, answers);
+  const base = chanceProfile(quiz, categories);
+  return Object.fromEntries(categories.map((c) => [c.id, beyondChance(raw[c.id], base[c.id])]));
+}
+
+// A group's profile: average the raw scores first, then correct for chance, so nothing is lost to clipping.
+export function groupProfile(quiz, categories, people) {
+  const base = chanceProfile(quiz, categories);
+  return Object.fromEntries(
+    categories.map((c) => {
+      const vals = people.map((p) => p.raw?.[c.id]).filter((v) => v !== null && v !== undefined);
+      return [c.id, vals.length ? beyondChance(vals.reduce((a, b) => a + b, 0) / vals.length, base[c.id]) : null];
+    }),
+  );
 }
 
 // Raw database rows -> one parsed entry per device, latest wins, malformed rows dropped.
@@ -80,7 +144,7 @@ export function normalise(rows, quiz) {
     const key = row.d || id;
     const prev = latest.get(key);
     if (!prev || (row.ts || 0) >= prev.ts) {
-      latest.set(key, { id, name: typeof row.n === 'string' ? row.n.slice(0, 40) : '', ts: row.ts || 0, answers });
+      latest.set(key, { id, name: typeof row.n === 'string' ? row.n.slice(0, 40) : '', ts: row.ts || 0, answers, sim: typeof row.d === 'string' && row.d.startsWith('sim-') });
     }
   }
   return [...latest.values()].sort((a, b) => a.ts - b.ts);
@@ -89,15 +153,8 @@ export function normalise(rows, quiz) {
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export function aggregate(quiz, categories, people) {
-  const scored = people.map((p) => ({ ...p, scores: scoreAnswers(quiz, categories, p.answers) }));
-  const catMeans = (group) =>
-    Object.fromEntries(
-      categories.map((c) => {
-        const vals = group.map((p) => p.scores[c.id]).filter((v) => v !== null);
-        const m = mean(vals);
-        return [c.id, m === null ? null : Math.round(m)];
-      }),
-    );
+  const scored = people.map((p) => ({ ...p, raw: rawScores(quiz, categories, p.answers), scores: scoreAnswers(quiz, categories, p.answers) }));
+  const catMeans = (group) => groupProfile(quiz, categories, group);
 
   const questions = {};
   for (const q of quiz.questions) {

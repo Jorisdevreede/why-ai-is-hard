@@ -308,7 +308,6 @@ const SEND_UNCHECKED = likert('pilot', "I'd let AI send a number to a customer u
 const GOVERNED = likert('platform', 'Teams build AI on one governed platform, with security handled once.', false);
 const RULES_FIT = likert('platform', 'Our AI rules fit one person with a chatbot, not teams with agents.');
 const TEAM_SKILLS = likert('capacity', 'Building AI for a team takes skills our AI power users lack.');
-const FROZEN = likert('risk', 'Security or legal has frozen one of our AI ideas this year.');
 const HIDE = likert('adoption', 'People here still hide that they use AI.');
 
 // Number the questions per quiz and resolve each insight to the question it is about.
@@ -339,20 +338,18 @@ const short = build(
 
 const medium = build(
   'medium',
-  { title: 'The AI reality check', subtitle: 'Three minutes to find out whether your excuse is the room’s excuse.', minutes: 3 },
+  // The conference format: seven taps, about two minutes.
+  { title: 'The AI reality check', subtitle: 'Seven questions, two minutes. Find out whether your excuse is the room’s excuse.', minutes: 2 },
   'm',
-  [ROLE, MODE, TOP3, PILOT, OWNER, CLICKS, SHARE, FROZEN, BOARD_SAVINGS, HEARD, IF_ONLY],
+  [ROLE, MODE, TOP3, PILOT, CLICKS, SHARE, OWNER],
   [
     STILL_PILOT,
     NO_ONE,
     NOT_ONE_CLICK,
     ON_LAPTOPS,
     ONE_PERSON,
-    { about: FROZEN, agree: true, text: '{pct}% had an AI idea frozen by security or legal this year.' },
-    { about: BOARD_SAVINGS, agree: true, text: 'Only {pct}% could show the board AI savings in hard numbers today.' },
-    { about: HEARD, opts: ['j'], text: "{pct}% heard 'which AI tool are we allowed to use?' this quarter." },
-    { about: HEARD, opts: ['h'], text: "{pct}% heard 'the vendor said it was ready' this quarter." },
-    { about: HEARD, opts: ['e'], text: "{pct}% heard 'everyone has Copilot, nothing changed' this quarter." },
+    { about: PILOT, opts: ['a'], text: 'Only {pct}% have a pilot that is live and earning its keep.' },
+    { about: SHARE, opts: ['a'], text: 'Only {pct}% put a brilliant agent on a shared platform where teams reuse it.' },
   ],
 );
 
