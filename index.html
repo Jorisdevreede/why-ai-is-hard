@@ -7,9 +7,9 @@
     if (new URLSearchParams(location.search).has('r')) location.replace('play.html' + location.search);
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="description" content="Nine reasons AI is hard at enterprise companies, and a live quiz for executive audiences: scan, answer, see the room.">
+  <meta name="description" content="Ten reasons AI is hard at enterprise companies, and a live quiz for executive audiences: scan, answer, see the room.">
   <meta property="og:title" content="Why is AI hard at your company?">
-  <meta property="og:description" content="Nine reasons, from almost 1,700 conversations with enterprise AI leaders. Take the quiz, see how your peers compare.">
+  <meta property="og:description" content="Ten reasons, from almost 1,700 conversations with enterprise AI leaders. Take the quiz, see how your peers compare.">
   <meta property="og:image" content="https://jorisdevreede.github.io/why-ai-is-hard/assets/big-screen.jpg">
   <meta name="theme-color" content="#101216">
   <title>Why is AI hard at your company?</title>
@@ -23,7 +23,7 @@
         <a class="mark" href="./"><b></b>Why is AI hard here?</a>
         <nav aria-label="Sections">
           <a href="#quizzes">Quizzes</a>
-          <a href="#reasons">Nine reasons</a>
+          <a href="#reasons">Ten reasons</a>
           <a class="host-link" href="#host">Host a session</a>
         </nav>
       </header>
@@ -31,7 +31,7 @@
       <div class="hero-grid">
         <div>
           <h1 class="reveal" id="headline">Why is AI hard at your company?</h1>
-          <p class="lede">Nine reasons, distilled from almost 1,700 conversations with enterprise AI leaders. The bottleneck is rarely the model. Find out which one is yours, and how the room compares.</p>
+          <p class="lede">Ten reasons, distilled from almost 1,700 conversations with enterprise AI leaders. The bottleneck is rarely the model. Find out which one is yours, and how the room compares.</p>
           <form class="join-form" id="join">
             <label class="meta" for="code">Got a room code?</label>
             <div class="join-row">
@@ -50,7 +50,7 @@
       <div class="metrics">
         <div><b>1,689</b><span>calls with enterprise AI leaders, last 90 days</span></div>
         <div><b>103</b><span>pain points, ranked by how often they came up</span></div>
-        <div><b>9</b><span>reasons, every pain point in exactly one</span></div>
+        <div><b>10</b><span>reasons, every pain point in exactly one</span></div>
         <div><b>3</b><span>AI models drafted them independently</span></div>
       </div>
     </div>
@@ -72,16 +72,30 @@
       <p class="keys">On the big screen: <kbd>→</kbd> or a clicker steps through the views, <kbd>P</kbd> pauses updates while you talk, <kbd>V</kbd> reveals free-text answers, <kbd>Q</kbd> hides the QR code, <kbd>H</kbd> shows every key. Rehearse first in <a id="rehearse" href="screen.html?r=TEST&amp;q=medium&amp;demo">a demo room</a> that only lives in your browser.</p>
     </section>
 
+    <section class="section" id="levels">
+      <div class="section-head">
+        <h2>Single player, multiplayer</h2>
+        <p>AI gets hard twice. First for individuals, when it is not one click away and nobody said it is okay. Then for teams, when it takes skills that don't pay off for one person, and a governed platform where security, privacy and risk are handled once.</p>
+      </div>
+      <ol class="levels">
+        <li><p class="meta">Single player · level 1</p><h3>Thought partner</h3><p>People try AI on their own to think and draft.</p><p class="block"><b>Stuck on</b>Permission: nobody said it is okay.</p></li>
+        <li><p class="meta">Single player · level 2</p><h3>Assistant</h3><p>AI in daily tools saves individuals time.</p><p class="block"><b>Stuck on</b>Gains stay personal, invisible and unrewarded.</p></li>
+        <li><p class="meta">Multiplayer · level 3</p><h3>Teammates</h3><p>Agents take on routine work for teams.</p><p class="block"><b>Stuck on</b>No platform, unclear ownership, rules written for one person.</p></li>
+        <li><p class="meta">Multiplayer · level 4</p><h3>System</h3><p>AI runs critical workflows across departments.</p><p class="block"><b>Stuck on</b>Politics and power, dressed up as governance concerns.</p></li>
+      </ol>
+      <p class="keys">Levels from John Hurley's AI Transformation Model; blockers after John Cutler's <a href="https://github.com/johnpcutler/ai-action-plan">AI action plan</a>. Every quiz asks which level your company is at; the big screen shows the split and what single players and multiplayers each struggle with more than the room.</p>
+    </section>
+
     <section class="section" id="reasons">
       <div class="section-head">
-        <h2>The nine reasons</h2>
+        <h2>The ten reasons</h2>
         <p>Every pain point from the sources lands in exactly one of these. The bar shows how many calls mentioned a reason in the list of 103 pain points.</p>
       </div>
       <ol class="reasons" id="reason-rows"></ol>
     </section>
 
     <footer class="home-footer">
-      <p><b>Sources and method.</b> The reasons merge two public analyses of enterprise AI sales and discovery calls (103 pain points with call counts, and the top 16 themes of 1,689 calls) with a practitioner's account from a non-tech company. Claude Opus, OpenAI GPT and xAI Grok drafted taxonomies and quizzes independently; two of the three landed on these nine reasons, and the quizzes combine the strongest questions of each. Interface details draw on Emil Kowalski's design-engineering rules and the Solid Glass design system.</p>
+      <p><b>Sources and method.</b> The reasons merge two public analyses of enterprise AI sales and discovery calls (103 pain points with call counts, and the top 16 themes of 1,689 calls) with a practitioner's account from a non-tech company. Claude Opus, OpenAI GPT and xAI Grok drafted taxonomies and quizzes independently and converged on nine reasons. A tenth, “Not one click away”, was added after review: platform and access items had been spread over three other reasons. The levels follow John Hurley's AI Transformation Model as analysed in John Cutler's AI action plan (github.com/johnpcutler/ai-action-plan). Interface details draw on Emil Kowalski's design-engineering rules and the Solid Glass design system.</p>
       <p><b>Privacy.</b> Names are optional. Answers are stored per room in a database in the EU and shown only as totals; groups under three people stay hidden.</p>
     </footer>
   </main>

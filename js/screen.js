@@ -15,12 +15,13 @@ const catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 
 const rankQ = quiz.questions.find((q) => q.type === 'rank');
 const roleQ = quiz.questions.find((q) => q.context === 'role');
-const stageQ = quiz.questions.find((q) => q.context === 'stage');
+const modeQ = quiz.questions.find((q) => q.context === 'mode');
 const textQ = quiz.questions.find((q) => q.type === 'text');
 const carousel = quiz.questions.filter((q) => q.type !== 'text');
 
 const VIEWS = [
   rankQ && { id: 'top', label: 'Top blockers' },
+  modeQ && { id: 'modes', label: 'Single vs multi' },
   { id: 'profile', label: 'Pain profile' },
   { id: 'questions', label: 'Per question' },
   roleQ && { id: 'roles', label: 'By role' },
@@ -56,7 +57,8 @@ qr.make();
 $('qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
 $('qr').title = joinUrl;
 
-$('tabs').innerHTML = VIEWS.map((v, i) => `<button data-view="${v.id}">${i + 1} ${esc(v.label)}</button>`).join('');
+// Compact presenter tabs: numbers, with the label shown only on the current view.
+$('tabs').innerHTML = VIEWS.map((v, i) => `<button data-view="${v.id}" title="${esc(v.label)}">${i + 1}<span> ${esc(v.label)}</span></button>`).join('');
 $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-view]');
   if (b) setView(b.dataset.view);
@@ -144,7 +146,7 @@ function setView(id) {
 function render() {
   for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.view === ui.view);
   $('paused').hidden = !ui.paused;
-  ({ top: renderTop, profile: renderProfile, questions: renderQuestion, roles: renderRoles, voices: renderVoices })[ui.view]();
+  ({ top: renderTop, modes: renderModes, profile: renderProfile, questions: renderQuestion, roles: renderRoles, voices: renderVoices })[ui.view]();
 }
 
 function heading(title, sub) {
@@ -162,7 +164,8 @@ function waiting(view) {
 }
 
 // Sorted horizontal bars that animate into their new order on every update.
-function bars(container, key, items, { max = 100, unit = '%', hot = 3, compact = false } = {}) {
+// sort: false keeps the given order (an ordered scale); an item's own `hot` overrides the top-N highlight.
+function bars(container, key, items, { max = 100, unit = '%', hot = 3, compact = false, sort = true } = {}) {
   let list = container.querySelector(`.bars[data-key="${key}"]`);
   if (!list) {
     container.innerHTML = '';
@@ -171,7 +174,7 @@ function bars(container, key, items, { max = 100, unit = '%', hot = 3, compact =
     list.dataset.key = key;
     container.appendChild(list);
   }
-  const sorted = [...items].sort((a, b) => b.value - a.value || (b.tie || 0) - (a.tie || 0) || a.order - b.order);
+  const sorted = sort ? [...items].sort((a, b) => b.value - a.value || (b.tie || 0) - (a.tie || 0) || a.order - b.order) : items;
   const rowH = list.clientHeight / Math.max(items.length, 1);
   sorted.forEach((it, idx) => {
     let row = list.querySelector(`[data-id="${CSS.escape(it.id)}"]`);
@@ -188,7 +191,7 @@ function bars(container, key, items, { max = 100, unit = '%', hot = 3, compact =
     if (fresh) row.style.transition = fill.style.transition = 'none';
     row.style.height = `${rowH}px`;
     row.style.transform = `translateY(${idx * rowH}px)`;
-    row.classList.toggle('hot', idx < hot && it.value > 0);
+    row.classList.toggle('hot', (it.hot ?? idx < hot) && it.value > 0);
     row.querySelector('.name').textContent = it.label;
     fill.style.clipPath = `inset(0 ${100 - Math.min(100, (100 * it.value) / max)}% 0 0 round 0.5vw)`;
     if (fresh) {
@@ -398,20 +401,83 @@ function buildInsights() {
     const s = gapSentence(agg.groups.gap);
     if (s.startsWith('Biggest')) out.push(s);
   }
-  if (stageQ) {
-    const split = (stage) => {
-      const group = agg.people.filter((p) => stageQ.options.find((o) => o.id === p.answers[stageQ.id])?.stage === stage);
-      if (group.length < MIN) return null;
-      return CATEGORIES.map((c) => {
-        const vals = group.map((p) => p.scores[c.id]).filter((v) => v !== null);
-        return { c, m: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : -1 };
-      }).sort((a, b) => b.m - a.m)[0].c;
-    };
-    const early = split('early');
-    const live = split('live');
-    if (early && live && early.id !== live.id) out.push(`Still piloting? You blame “${early.name}”. Already live? You blame “${live.name}”.`);
+  if (modeQ) {
+    const m = modeSplit();
+    if (m.answered) out.push(`${m.multiPct}% of this room plays AI multiplayer. ${m.singlePct}% still play solo, ${m.nonePct}% have not started.`);
+    if (m.single.top && m.multi.top && m.single.top[0].c.id !== m.multi.top[0].c.id) {
+      out.push(`Single players struggle more with “${m.single.top[0].c.name}”. Multiplayers with “${m.multi.top[0].c.name}”.`);
+    }
   }
   return out;
+}
+
+// Single player (thought partner, assistant) against multiplayer (teammates, system); "not started" is neither.
+function modeSplit() {
+  const modeOf = (p) => modeQ.options.find((o) => o.id === p.answers[modeQ.id]);
+  const answered = agg.people.filter(modeOf);
+  const group = (fn) => {
+    const people = answered.filter((p) => fn(modeOf(p)));
+    if (people.length < MIN) return { n: people.length, top: null };
+    // What this group feels more than the room does. Comparing against the room cancels out categories that
+    // score high for everyone simply because the quiz asks about them more directly.
+    const top = CATEGORIES.map((c) => {
+      const vals = people.map((p) => p.scores[c.id]).filter((v) => v !== null);
+      const m = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      return { c, m: m === null || agg.means[c.id] === null ? -Infinity : Math.round(m - agg.means[c.id]) };
+    })
+      .sort((a, b) => b.m - a.m)
+      .filter((x) => x.m > 0)
+      .slice(0, 3);
+    return { n: people.length, top: top.length ? top : null };
+  };
+  const single = group((o) => o.mode === 'single');
+  const multi = group((o) => o.mode === 'multi');
+  const pct = (n) => (answered.length ? Math.round((100 * n) / answered.length) : 0);
+  return {
+    answered: answered.length,
+    singlePct: pct(single.n),
+    multiPct: pct(multi.n),
+    nonePct: pct(answered.length - single.n - multi.n),
+    single,
+    multi,
+  };
+}
+
+function renderModes() {
+  const view = $('view');
+  const m = modeSplit();
+  heading(
+    agg.n >= MIN && m.answered
+      ? m.multiPct < 50
+        ? `Only ${m.multiPct}% of this room plays AI multiplayer`
+        : `${m.multiPct}% of this room already plays AI multiplayer`
+      : 'Single player or multiplayer?',
+    'Single player: people use AI on their own. Multiplayer: teams share agents and AI runs workflows. Levels after John Hurley and John Cutler.',
+  );
+  if (waiting(view)) return;
+  let host = view.querySelector('.modes');
+  if (!host) {
+    view.innerHTML = `<div class="modes"><div class="mode-bars"></div><div class="mode-split"></div></div>`;
+    host = view.querySelector('.modes');
+  }
+  // The comparison goes in first, so the bars measure the height that is left for them.
+  const col = (title, g) => `<div class="mode-col"><p class="meta">${title} · ${g.n} ${g.n === 1 ? 'answer' : 'answers'}</p>${
+    g.top
+      ? `<ol>${g.top.map((x) => `<li><span>${esc(x.c.name)}</span><b>+${x.m}</b></li>`).join('')}</ol>`
+      : `<p class="mode-empty">${g.n < MIN ? `Shown from ${MIN} answers` : 'Nothing stands out yet'}</p>`
+  }</div>`;
+  host.querySelector('.mode-split').innerHTML =
+    col('Single players feel more than the room', m.single) + col('Multiplayers feel more than the room', m.multi);
+  const t = agg.questions[modeQ.id];
+  bars(
+    host.querySelector('.mode-bars'),
+    'modes',
+    t.options.map((o, i) => {
+      const opt = modeQ.options[i];
+      return { id: o.id, label: `${opt.level ? `${opt.level} · ` : ''}${opt.levelName}`, value: o.pct, order: i, hot: opt.mode === 'multi' };
+    }),
+    { sort: false, compact: true },
+  );
 }
 
 function rotateInsight() {

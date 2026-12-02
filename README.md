@@ -6,9 +6,9 @@ screen while the speaker talks.
 
 **Live:** https://jorisdevreede.github.io/why-ai-is-hard/
 
-## The nine reasons
+## The ten reasons
 
-The quiz rests on nine categories that merge two public analyses of enterprise AI sales and discovery calls
+The quiz rests on ten categories that merge two public analyses of enterprise AI sales and discovery calls
 (103 pain points with call counts, and the top 16 themes of 1,689 calls) with a practitioner's account from a
 non-tech company. Every source item sits in exactly one category.
 
@@ -17,23 +17,33 @@ non-tech company. Every source item sits in exactly one category.
 | 1 | No builders, no time | Too few people who can build AI, hard to hire, and the day job eats the rest | 123 |
 | 2 | Stuck in pilot | Demos come fast; accuracy, trust, testing and release keep AI from going live | 174 |
 | 3 | Data isn't ready | Scattered, inconsistent data, no trusted source, know-how in people's heads | 88 |
-| 4 | Old systems, manual work | Core systems AI can't plug into, so people re-key and copy-paste by hand | 222 |
-| 5 | Security and legal brakes | Security, privacy, legal and contract reviews that slow or block AI | 98 |
-| 6 | People don't use it | AI used as a search box, thin skills, resistance, fear for jobs | 66 |
-| 7 | No owner, no plan | Mandates without direction, idea lists without choices, everyone building their own | 111 |
-| 8 | Can't prove the payoff | No before-numbers, unpredictable bills, investors wanting results | 94 |
-| 9 | Vendor hype and lock-in | AI-washing, demos that never ship, hourly billing, lock-in | 134 |
+| 4 | Old systems, manual work | Core systems AI can't plug into, so people re-key and copy-paste by hand | 205 |
+| 5 | Security and legal brakes | Security, privacy, legal and contract reviews that slow or block AI | 86 |
+| 6 | Not one click away | No approved AI one click away, no governed platform where teams build and share agents | 68 |
+| 7 | People don't use it | AI used as a search box, thin skills, resistance, fear for jobs | 66 |
+| 8 | No owner, no plan | Mandates without direction, idea lists without choices, pilots without a home | 72 |
+| 9 | Can't prove the payoff | No before-numbers, unpredictable bills, investors wanting results | 94 |
+| 10 | Vendor hype and lock-in | AI-washing, demos that never ship, hourly billing, lock-in | 134 |
 
 Three AI models (Claude Opus, OpenAI GPT and xAI Grok) drafted taxonomies and quizzes independently from the
-same sources. Two of the three landed on these nine categories; the quizzes combine the strongest questions of each.
+same sources and converged on nine categories; the quizzes combine the strongest questions of each. The tenth,
+"Not one click away", was added after review: platform and one-click-access items (everyone building their own
+agents, shadow AI, no control plane, governance in the way of power users) had been spread over three others.
+
+## Single player, multiplayer
+
+Every quiz asks how AI works at the company, on John Hurley's four levels as analysed in John Cutler's
+[AI action plan](https://github.com/johnpcutler/ai-action-plan): thought partner and assistant (single player),
+teammates and system (multiplayer). The big screen shows the split and what each group blames; each participant
+gets the next move for their level.
 
 ## Three quizzes
 
 | Quiz | Time | Questions | Best for |
 |------|------|-----------|----------|
-| The 60-second AI confession | 1 min | 4 | An opener: one headline chart of the room's top blockers |
-| The AI reality check | 3 min | 10 | Keynotes: adds roles, so the screen shows where CFOs and CIOs disagree |
-| The full AI diagnosis | 7 min | 24 | Workshops: a full diagnosis with a slide per question |
+| The 60-second AI confession | 1 min | 5 | An opener: one headline chart of the room's top blockers |
+| The AI reality check | 3 min | 11 | Keynotes: adds roles, so the screen shows where CFOs and CIOs disagree |
+| The full AI diagnosis | 7 min | 25 | Workshops: a full diagnosis with a slide per question |
 
 Every quiz opens with the same "top three blockers" question, so rooms can be compared across versions.
 Each answer adds 0 to 100 "pain" to one or more categories; each participant ends with a profile against
@@ -44,14 +54,14 @@ the room, their biggest blocker and a concrete first move.
 1. Open the site, pick a quiz under **Run it at your event** and click **Open the big screen**. This creates
    a room code and shows a QR code. Put that window on the projector and press **F** for full screen.
 2. The audience scans and answers. Results appear after three answers, so nobody's answers stand alone.
-3. Step through the views with **→** or a presentation clicker: top blockers, pain profile, question by
+3. Step through the views with **→** or a presentation clicker: top blockers, single vs multiplayer, pain profile, question by
    question, by role, and the free-text answers.
 
 | Key | Action |
 |-----|--------|
 | → / Space / clicker | next view or question |
 | ← | previous |
-| 1–5 | jump to a view |
+| 1–6 | jump to a view |
 | P | pause updates while you talk |
 | V | reveal the free-text answers (hidden by default) |
 | N | names in the ticker on or off |
@@ -71,7 +81,7 @@ Realtime Database over its REST API; the big screen follows the room over Server
 loaded. Phones only write once and read once, which keeps the free plan's 100-connection limit for the
 screen. Answers that fail to send on bad conference wifi stay on the phone and are retried.
 
-- `index.html`: landing page, join with a code, host a room, the nine categories
+- `index.html`: landing page, join with a code, host a room, the ten categories
 - `play.html`: the phone quiz and the personal result
 - `screen.html`: the big screen
 - `js/quizzes.js`: categories, quizzes and insight lines (edit content here)

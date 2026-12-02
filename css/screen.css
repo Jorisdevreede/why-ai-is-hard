@@ -112,3 +112,16 @@
   .bar-row { transition: none; }
   .bar-row .fill { transition: background-color 200ms ease; }
 }
+
+/* single player vs multiplayer */
+.modes { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1.6vw; }
+.mode-bars { min-height: 0; }
+.mode-split { display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; border-top: 1px solid var(--s-line); padding-top: 1.2vw; }
+.mode-col .meta { font: 500 1.05vw var(--mono); color: var(--s-muted); margin: 0 0 0.6vw; }
+.mode-col ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35vw; }
+.mode-col li { display: flex; justify-content: space-between; gap: 1vw; font-size: 1.5vw; font-weight: 600; }
+.mode-col li b { font-variant-numeric: tabular-nums; color: var(--s-muted); font-weight: 600; }
+.mode-col li:first-child span { color: var(--s-hot); }
+.mode-empty { margin: 0; font-size: 1.3vw; color: var(--s-muted); }
+.tabs button span { display: none; }
+.tabs button.on span { display: inline; }

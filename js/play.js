@@ -270,6 +270,7 @@ async function renderResult(returning) {
       </div>`
           : ''
       }
+      ${modeCard()}
       ${statedVsRevealed()}
       <div class="legend"><span><i></i>You</span><span><i class="room"></i>The room</span><span id="roomn"></span></div>
       <div class="cmp" id="cmp">
@@ -316,6 +317,18 @@ async function renderResult(returning) {
   clearInterval(refreshTimer);
   let ticks = 0;
   refreshTimer = setInterval(() => (++ticks > 40 ? clearInterval(refreshTimer) : loadRoom()), 15000);
+}
+
+// Single player or multiplayer, with the next move for that level (after John Cutler's AI action plan).
+function modeCard() {
+  const q = quiz.questions.find((x) => x.context === 'mode');
+  const o = q && q.options.find((x) => x.id === state.answers[q.id]);
+  if (!o) return '';
+  const mode = { none: 'Not started', single: 'Single player', multi: 'Multiplayer' }[o.mode];
+  return `<div class="mode-card">
+      <p class="meta">Your company · ${mode}${o.level ? ` · level ${o.level} of 4, ${esc(o.levelName.toLowerCase())}` : ''}</p>
+      <p><b>Next move:</b> ${esc(o.next)}</p>
+    </div>`;
 }
 
 // "You say X. Your answers say Y.": your first-ranked blocker against what the other questions point at.
