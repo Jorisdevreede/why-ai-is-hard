@@ -1,9 +1,10 @@
-import { CATEGORIES, QUIZZES } from './quizzes.js';
+import { CATEGORIES, QUIZZES, DEFAULT_QUIZ } from './quizzes.js';
 import { DEMO, cleanRoom, newRoomCode, getMeta } from './store.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const demo = DEMO && new URLSearchParams(location.search).has('demo') ? '&demo' : '';
 const HOST_NOTE = {
+  roi: 'The keynote default. The big screen opens on one view with every answer.',
   short: 'One headline chart of the room’s top blockers. A strong opener.',
   medium: 'The conference format. Adds roles and levels, so the screen shows where CEOs and CIOs disagree and who plays multiplayer.',
   large: 'A full diagnosis with a slide per question, for workshops.',
@@ -34,7 +35,7 @@ document.getElementById('quiz-rows').innerHTML = Object.values(QUIZZES)
 // Each rehearsal gets a fresh room, so simulated answers never mix with a real session.
 document.getElementById('rehearse').addEventListener('click', (e) => {
   e.preventDefault();
-  location.href = `screen.html?r=${newRoomCode()}&q=medium&sim`;
+  location.href = `screen.html?r=${newRoomCode()}&q=${DEFAULT_QUIZ}&sim`;
 });
 
 document.getElementById('quiz-rows').addEventListener('click', (e) => {

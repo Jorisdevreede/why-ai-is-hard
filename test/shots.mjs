@@ -35,9 +35,9 @@ async function seed(p, room, quiz, tens) {
 if (only === 'all' || only === 'hero') {
   // The landing page's picture: the real screen with sample answers, its QR and address pointing at the public site.
   const p = await page(1600, 900, { dpr: 1 });
-  await seed(p, 'OPEN', 'medium', 4);
+  await seed(p, 'OPEN', 'roi', 5);
   await p.evaluate(() => {
-    const url = 'https://jorisdevreede.github.io/why-ai-is-hard/?r=OPEN&q=medium';
+    const url = 'https://jorisdevreede.github.io/why-ai-is-hard/?r=OPEN&q=roi';
     const qr = window.qrcode(0, 'M');
     qr.addData(url);
     qr.make();
@@ -52,6 +52,49 @@ if (only === 'all' || only === 'hero') {
   });
   await wait(600);
   await shot(p, 'big-screen');
+}
+
+if (only === 'all' || only === 'screen' || only === 'roi') {
+  // the keynote default: 1 all answers, 2 top blockers, 3 single vs multi, 4 per question, 5 by role
+  const r = await page(1600, 900);
+  await seed(r, 'SHOTR', 'roi', 5);
+  await shot(r, 'screen-roi-1-all');
+  for (const [key, name] of [['2', 'screen-roi-2-top'], ['3', 'screen-roi-3-modes'], ['5', 'screen-roi-5-roles']]) {
+    await r.keyboard.press(key);
+    await wait(500);
+    await shot(r, name);
+  }
+  await r.keyboard.press('1');
+  await r.keyboard.press('l');
+  await wait(400);
+  await shot(r, 'screen-roi-light');
+  // and on a phone: role, clicks, level, top three
+  const m = await page(390, 844, { mobile: true, dpr: 2 });
+  await m.goto(`${base}/?r=SHOTR&q=roi&demo`);
+  await m.evaluate(() => {
+    sessionStorage.clear();
+    localStorage.removeItem('wah:done:SHOTR:roi');
+  });
+  await m.reload();
+  await wait(300);
+  await m.click('#start button');
+  for (const i of [1, 2]) {
+    await m.click(`.opt >> nth=${i}`); // CFO, several approvals
+    await wait(450);
+  }
+  await shot(m, 'phone-roi-level');
+  await m.click('.opt >> nth=2'); // an assistant
+  await wait(450);
+  for (const i of [8, 0, 9]) {
+    await m.click(`.opt >> nth=${i}`);
+    await wait(60);
+  }
+  await shot(m, 'phone-roi-rank');
+  await m.click('[data-next]');
+  await wait(1500);
+  const width = await m.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  if (width[0] > width[1]) errors.push(`roi result scrolls sideways: ${width[0]}px content on a ${width[1]}px screen`);
+  await shot(m, 'phone-roi-result', true);
 }
 
 if (only === 'all' || only === 'screen') {

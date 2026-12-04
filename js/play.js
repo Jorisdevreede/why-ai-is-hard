@@ -1,4 +1,4 @@
-import { CATEGORIES, QUIZZES } from './quizzes.js';
+import { QUIZZES, categoriesFor } from './quizzes.js';
 import { DEMO, cleanRoom, deviceId, submit, getMeta, flushPending, fetchOnce } from './store.js';
 import { scoreAnswers, normalise, aggregate, isAnswered } from './score.js';
 
@@ -6,7 +6,7 @@ const app = document.getElementById('app');
 const live = document.getElementById('live');
 const params = new URLSearchParams(location.search);
 const room = cleanRoom(params.get('r')) || 'OPEN';
-const catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+const cats = () => categoriesFor(quiz); // the reasons the current quiz scores against
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const LIKERT = ['Not at all', 'A little', 'Somewhat', 'Mostly', 'Completely'];
 const demoParam = DEMO && params.has('demo') ? '&demo' : '';
@@ -247,9 +247,9 @@ async function finish() {
 
 async function renderResult(returning) {
   window.scrollTo(0, 0);
-  const mine = scoreAnswers(quiz, CATEGORIES, state.answers);
-  const ranked = CATEGORIES.filter((c) => mine[c.id] !== null).sort((a, b) => mine[b.id] - mine[a.id]);
-  const top = ranked[0];
+  const mine = scoreAnswers(quiz, cats(), state.answers);
+  const ranked = cats().filter((c) => mine[c.id] !== null).sort((a, b) => mine[b.id] - mine[a.id]);
+  const top = (quiz.blockerFromRank && firstPick()) || ranked[0];
   const sent = state.sent || { saved: true };
   const others = Object.values(QUIZZES).filter((q) => q.id !== quiz.id);
   const animate = !returning && !reducedMotion.matches;
@@ -300,7 +300,7 @@ async function renderResult(returning) {
   const loadRoom = async () => {
     try {
       const rows = await fetchOnce(room);
-      const agg = aggregate(quiz, CATEGORIES, normalise(rows, quiz));
+      const agg = aggregate(quiz, cats(), normalise(rows, quiz));
       app.querySelector('#roomn').textContent = `${agg.n} ${agg.n === 1 ? 'answer' : 'answers'} so far`;
       for (const row of app.querySelectorAll('.cmp-row')) {
         const v = agg.means[row.dataset.cat];
@@ -326,8 +326,9 @@ function modeCard() {
   const o = q && q.options.find((x) => x.id === state.answers[q.id]);
   if (!o) return '';
   const mode = { none: 'Not started', single: 'Single player', multi: 'Multiplayer' }[o.mode];
+  const top = Math.max(...q.options.map((x) => x.level || 0));
   return `<div class="mode-card">
-      <p class="meta">Your company · ${mode}${o.level ? ` · level ${o.level} of 4, ${esc(o.levelName.toLowerCase())}` : ''}</p>
+      <p class="meta">Your company · ${mode}${o.level ? ` · level ${o.level} of ${top}, ${esc(o.levelName.toLowerCase())}` : ''}</p>
       <p><b>Next move:</b> ${esc(o.next)}</p>
     </div>`;
 }
@@ -340,10 +341,18 @@ function statedVsRevealed() {
   const statedId = opt && Object.keys(opt.scores)[0];
   if (!statedId || quiz.questions.length < 8) return '';
   const rest = { ...quiz, questions: quiz.questions.filter((q) => q !== rankQ) };
-  const scores = scoreAnswers(rest, CATEGORIES, state.answers);
-  const revealed = CATEGORIES.filter((c) => scores[c.id] !== null).sort((a, b) => scores[b.id] - scores[a.id])[0];
+  const scores = scoreAnswers(rest, cats(), state.answers);
+  const revealed = cats().filter((c) => scores[c.id] !== null).sort((a, b) => scores[b.id] - scores[a.id])[0];
   if (!revealed || revealed.id === statedId || scores[revealed.id] <= (scores[statedId] ?? 0)) return '';
-  return `<p class="notice">You say <b>${esc(catById[statedId].name)}</b>. Your other answers point at <b>${esc(revealed.name)}</b>.</p>`;
+  return `<p class="notice">You say <b>${esc(cats().find((c) => c.id === statedId).name)}</b>. Your other answers point at <b>${esc(revealed.name)}</b>.</p>`;
+}
+
+// The reason behind your first tap in the ranked question.
+function firstPick() {
+  const rankQ = quiz.questions.find((q) => q.type === 'rank');
+  const opt = rankQ && rankQ.options.find((o) => o.id === (state.answers[rankQ.id] || [])[0]);
+  const id = opt && Object.keys(opt.scores)[0];
+  return id ? cats().find((c) => c.id === id) : null;
 }
 
 // Keyboard: number keys pick options on a laptop; Enter moves on.

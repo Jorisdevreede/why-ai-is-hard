@@ -6,7 +6,7 @@
           ".read": true,
           ".write": "!data.exists() && $room.matches(/^[A-Z0-9]{4,8}$/)",
           ".validate": "newData.hasChildren(['q', 'ts'])",
-          "q": { ".validate": "newData.val() === 'short' || newData.val() === 'medium' || newData.val() === 'large'" },
+          "q": { ".validate": "newData.val() === 'short' || newData.val() === 'medium' || newData.val() === 'large' || newData.val() === 'roi'" },
           "ts": { ".validate": "newData.val() === now" },
           "$other": { ".validate": false }
         },
@@ -15,7 +15,7 @@
           "$rid": {
             ".write": "!data.exists() && $room.matches(/^[A-Z0-9]{4,8}$/)",
             ".validate": "newData.hasChildren(['q', 'd', 'a', 'ts'])",
-            "q": { ".validate": "newData.val() === 'short' || newData.val() === 'medium' || newData.val() === 'large'" },
+            "q": { ".validate": "newData.val() === 'short' || newData.val() === 'medium' || newData.val() === 'large' || newData.val() === 'roi'" },
             "d": { ".validate": "newData.isString() && newData.val().length <= 32" },
             "a": { ".validate": "newData.isString() && newData.val().length <= 6000" },
             "n": { ".validate": "newData.isString() && newData.val().length <= 40" },

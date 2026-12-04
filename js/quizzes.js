@@ -405,4 +405,113 @@ const large = build(
   ],
 );
 
-export const QUIZZES = { short, medium, large };
+// ---------- the keynote quiz: four taps, every answer on one screen ----------
+// It names its own ten reasons, so the screen and the phone speak the words used on stage. Where a reason
+// matches one of the site's ten it keeps that id (and its first move); talent, BAU and output are its own.
+const byId = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+const ROI_CATEGORIES = [
+  { ...byId.platform, name: 'No shared AI platform', short: 'Platform', definition: 'Every team finds its own tools, so nothing built once is reused, governed or scaled, and capable AI sits behind tickets and approvals.' },
+  { ...byId.pilot, name: 'Initiatives stay in prototype', short: 'Prototype', move: 'Pick one prototype, agree in numbers what good enough means, test it on real cases, and set a go-live date.' },
+  { ...byId.risk, name: 'Security and legal say “Not yet”', short: 'Security, legal' },
+  { ...byId.data, name: 'Data not ready', short: 'Data' },
+  {
+    id: 'talent', name: 'Hard to find the right talent', short: 'Talent',
+    definition: 'People who can build with AI and also know the business are scarce, hard to hire and quickly poached.',
+    move: 'Grow your own: pair two curious insiders with one experienced builder for a quarter, on a real process, and let them teach the next two.',
+  },
+  { ...byId.ownership, name: 'Nobody owns it, no real plan', short: 'Owner' },
+  { ...byId.vendors, name: 'Vendors overpromise and lock in', short: 'Vendors' },
+  {
+    id: 'bau', name: 'No one free to build it (BAU)', short: 'BAU',
+    definition: 'The people who could build it are fully booked on business as usual, so AI is always next quarter.',
+    move: byId.capacity.move,
+  },
+  {
+    ...byId.systems, name: 'AI not connected to real processes and tools', short: 'Processes',
+    definition: 'AI sits next to the work in a chat window, not inside the systems and processes where the work happens, so people copy and paste.',
+  },
+  {
+    id: 'quality', name: 'AI output not good enough', short: 'Output',
+    definition: 'Answers are generic, wrong or hard to check for real work, often because the AI lacks your context, data and tools.',
+    move: 'Before blaming the model, give it context: connect it to the right documents and data, test it on twenty real cases, and compare its error rate with a person’s.',
+  },
+].map(({ evidence, ...c }) => c);
+
+const ROLE_ROI = {
+  type: 'single',
+  context: 'role',
+  title: 'Who is in the room',
+  prompt: 'Your seat at the table?',
+  help: 'Only used to split the results by role. Groups under three people stay hidden.',
+  options: [
+    { id: 'a', label: 'CEO', short: 'CEOs', group: 'biz' },
+    { id: 'b', label: 'CFO', short: 'CFOs', group: 'biz' },
+    { id: 'c', label: 'CIO', short: 'CIOs', group: 'tech' },
+    { id: 'd', label: 'C(P)TO', short: 'C(P)TOs', group: 'tech' },
+    { id: 'e', label: 'AI transformation', short: 'AI transformation leads', group: 'other' },
+  ],
+};
+
+const CAPABLE = {
+  type: 'single',
+  title: 'Clicks and approvals to capable AI',
+  prompt: 'How many clicks and approvals before an employee gets capable AI?',
+  help: 'More than a chatbot: AI that calls tools, uses skills and your data, and makes artefacts.',
+  options: [
+    { id: 'a', label: "One click: it's already there", short: 'One click', scores: {} },
+    { id: 'b', label: 'One request, done in days', short: 'A request, days', scores: { platform: 1 } },
+    { id: 'c', label: 'Several approvals, takes weeks', short: 'Approvals, weeks', scores: { platform: 2, risk: 1 } },
+    { id: 'd', label: 'A business case, takes months', short: 'Business case, months', scores: { platform: 3, risk: 2 } },
+    { id: 'e', label: 'Not possible: a chatbot at most', short: 'Not possible', scores: { platform: 3 } },
+  ],
+};
+
+const USAGE = {
+  type: 'single',
+  context: 'mode',
+  title: 'How AI is used',
+  prompt: 'How is AI used in your organisation today?',
+  help: 'Pick what most people there would recognise.',
+  options: [
+    { ...MODE.options[0], label: 'Barely', levelName: 'Barely' },
+    { ...MODE.options[1], label: 'A thought partner: ideas, drafts, questions' },
+    { ...MODE.options[2], label: 'An assistant: own tasks done faster' },
+    { ...MODE.options[3], label: 'A teammate: agents do routine team work', levelName: 'Teammate' },
+  ],
+};
+
+const ROI_TOP3 = {
+  type: 'rank',
+  max: 3,
+  title: 'What holds back ROI · share with it in their top three',
+  prompt: 'What holds back ROI on AI the most? Tap your top three, in order.',
+  help: 'Your first tap counts most.',
+  options: ROI_CATEGORIES.map((c, i) => ({ id: 'abcdefghij'[i], label: c.name, scores: { [c.id]: 3 } })),
+};
+
+const roi = build(
+  'roi',
+  {
+    title: 'What holds back AI ROI?',
+    subtitle: 'Four taps, one minute: your seat, how far AI reaches in your company, and what holds back the return.',
+    minutes: 1,
+    categories: ROI_CATEGORIES,
+    overview: true, // the big screen opens on one view with every answer
+    profile: false, // four questions make no pain profile worth a slide
+    blockerFromRank: true, // the phone names your own first pick as your biggest blocker
+  },
+  'r',
+  [ROLE_ROI, CAPABLE, USAGE, ROI_TOP3],
+  [
+    { about: CAPABLE, opts: ['a'], summary: true, text: '{pct}% give employees capable AI in one click.' },
+    { about: USAGE, opts: ['d'], summary: true, text: '{pct}% use AI as a teammate.' },
+    { about: CAPABLE, opts: ['c', 'd'], text: '{pct}% need weeks or months of approvals before an employee gets capable AI.' },
+    { about: CAPABLE, opts: ['e'], text: '{pct}% cannot offer employees more than a chatbot today.' },
+    { about: USAGE, opts: ['a'], text: '{pct}% barely use AI at all.' },
+  ],
+);
+
+export const QUIZZES = { roi, short, medium, large };
+export const DEFAULT_QUIZ = 'roi';
+// The reasons a quiz scores against: its own list if it has one, else the site's ten.
+export const categoriesFor = (quiz) => quiz?.categories || CATEGORIES;

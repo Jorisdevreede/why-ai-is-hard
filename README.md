@@ -37,15 +37,20 @@ Every quiz asks how AI works at the company, on John Hurley's four levels as ana
 teammates and system (multiplayer). The big screen shows the split and what each group blames; each participant
 gets the next move for their level.
 
-## Three quizzes
+## Four quizzes
 
 | Quiz | Time | Questions | Best for |
 |------|------|-----------|----------|
+| What holds back AI ROI? | 1 min | 4 | **The default, for keynotes**: role, clicks and approvals to capable AI, how AI is used, top three ROI brakes. The big screen opens on one view with every answer |
 | The 60-second AI confession | 1 min | 5 | An opener: one headline chart of the room's top blockers |
-| The AI reality check | 2 min | 7 | **The conference format**: role, level, top three, pilot, clicks, sharing, ownership |
+| The AI reality check | 2 min | 7 | Conferences: role, level, top three, pilot, clicks, sharing, ownership |
 | The full AI diagnosis | 7 min | 25 | Workshops: a full diagnosis with a slide per question |
 
-Every quiz has the same "top three blockers" question, so rooms can be compared across versions. Each participant
+The ROI quiz names its own ten reasons, in the words used on stage (`categories` on the quiz in `js/quizzes.js`).
+Talent, BAU and AI output are its own; the other seven map onto the site's reasons and reuse their first moves.
+On the phone, your own first pick is your biggest blocker.
+
+The other three share the site's ten reasons and the same "top three blockers" question, so rooms can be compared across versions. Each participant
 ends with a profile against the room, their biggest blocker, a concrete first move, and their company's level
 with the next move for it.
 
@@ -61,8 +66,8 @@ pain above it.
 1. Open the site, pick a quiz under **Run it at your event** and click **Open the big screen**. This creates
    a room code and shows a QR code. Put that window on the projector and press **F** for full screen.
 2. The audience scans and answers. Results appear after three answers, so nobody's answers stand alone.
-3. Step through the views with **→** or a presentation clicker: top blockers, single vs multiplayer, pain profile, question by
-   question, by role, and the free-text answers.
+3. Step through the views with **→** or a presentation clicker: all answers in one view (ROI quiz), top blockers,
+   single vs multiplayer, pain profile, question by question, by role, and the free-text answers.
 
 | Key | Action |
 |-----|--------|
@@ -81,14 +86,14 @@ pain above it.
 ### Rehearsing with simulated executives
 
 Open a rehearsal room from the landing page (or add `&sim` to any big-screen address) and press **S**: 50
-simulated executives, mostly CEOs and CIOs, answer over 45 seconds through the live database, exactly like phones.
+simulated executives (on the ROI quiz: CEOs, CFOs, CIOs, C(P)TOs and AI transformation leads) answer over 45 seconds through the live database, exactly like phones.
 They are coherent rather than random: each has a role and a company level, single-player companies struggle more
 with access and permission, multiplayer ones with ownership, pilots and team skills, CEOs lean to payoff and
 vendors, CIOs to systems, data and security. The status line says how many answers are simulated.
 
 - `&simn=80` changes the number, `&simsec=10` the duration (0 = all at once).
 - From a terminal, e.g. with the screen open on another machine:
-  `node tools/simulate.mjs <ROOM> --n 50 --seconds 45 [--quiz medium] [--mix ceo:20,cio:20,cfo:4,coo:3,cdo:3]`
+  `node tools/simulate.mjs <ROOM> --n 50 --seconds 45 [--quiz roi] [--mix ceo:14,cfo:6,cio:14,cpto:8,ai:8]`
 - Remove a rehearsal room afterwards: `npx firebase-tools database:remove /rooms/<ROOM> --project why-ai-is-hard-live --force`
 - Offline: `screen.html?r=TEST&q=medium&demo` keeps everything in your browser.
 

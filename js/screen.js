@@ -1,4 +1,4 @@
-import { CATEGORIES, QUIZZES } from './quizzes.js';
+import { QUIZZES, DEFAULT_QUIZ, categoriesFor } from './quizzes.js';
 import { DEMO, cleanRoom, subscribe, createMeta, demoInsert, submit } from './store.js';
 import { normalise, aggregate, groupProfile } from './score.js';
 import { simulate, arrivals } from './simulate.js';
@@ -7,11 +7,12 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const params = new URLSearchParams(location.search);
 const room = cleanRoom(params.get('r')) || 'OPEN';
-const quiz = QUIZZES[params.get('q')] || QUIZZES.short;
+const quiz = QUIZZES[params.get('q')] || QUIZZES[DEFAULT_QUIZ];
+const CATS = categoriesFor(quiz); // the reasons this quiz scores against
 const MIN = Math.max(1, Number(params.get('min')) || 3); // privacy floor before results show
 const site = new URL('./', location.href);
 const joinUrl = `${site.href}?r=${room}&q=${quiz.id}${DEMO && params.has('demo') ? '&demo' : ''}`;
-const catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+const catById = Object.fromEntries(CATS.map((c) => [c.id, c]));
 
 const rankQ = quiz.questions.find((q) => q.type === 'rank');
 const roleQ = quiz.questions.find((q) => q.context === 'role');
@@ -20,9 +21,10 @@ const textQ = quiz.questions.find((q) => q.type === 'text');
 const carousel = quiz.questions.filter((q) => q.type !== 'text');
 
 const VIEWS = [
+  quiz.overview && { id: 'all', label: 'All answers' },
   rankQ && { id: 'top', label: 'Top blockers' },
   modeQ && { id: 'modes', label: 'Single vs multi' },
-  { id: 'profile', label: 'Pain profile' },
+  quiz.profile !== false && { id: 'profile', label: 'Pain profile' },
   { id: 'questions', label: 'Per question' },
   roleQ && { id: 'roles', label: 'By role' },
   textQ && { id: 'voices', label: 'Voices' },
@@ -38,7 +40,7 @@ const ui = {
   idle: 0,
 };
 let rows = {};
-let agg = aggregate(quiz, CATEGORIES, []);
+let agg = aggregate(quiz, CATS, []);
 let seen = null;
 let insights = [];
 let insightIdx = 0;
@@ -91,7 +93,7 @@ async function runSimulation() {
   const run = (simRun = { stop: false, done: 0 });
   const button = $('sim');
   const label = () => (button.textContent = simRun ? `Simulating ${run.done}/${SIM_COUNT} · stop` : `Simulate ${SIM_COUNT} executives (S)`);
-  const batch = simulate(quiz, CATEGORIES, SIM_COUNT);
+  const batch = simulate(quiz, CATS, SIM_COUNT);
   if (DEMO && SIM_SECONDS === 0) {
     demoInsert(room, batch);
     run.done = batch.length;
@@ -126,7 +128,7 @@ function recompute() {
   const people = normalise(rows, quiz);
   if (seen) people.filter((p) => !seen.has(p.id)).forEach(announce);
   seen = new Set(people.map((p) => p.id));
-  agg = aggregate(quiz, CATEGORIES, people);
+  agg = aggregate(quiz, CATS, people);
   $('count').textContent = agg.n;
   $('count-label').textContent = agg.n === 1 ? 'answer' : 'answers';
   setStatus(liveStatus);
@@ -186,7 +188,7 @@ function setView(id) {
 function render() {
   for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.view === ui.view);
   $('paused').hidden = !ui.paused;
-  ({ top: renderTop, modes: renderModes, profile: renderProfile, questions: renderQuestion, roles: renderRoles, voices: renderVoices })[ui.view]();
+  ({ all: renderAll, top: renderTop, modes: renderModes, profile: renderProfile, questions: renderQuestion, roles: renderRoles, voices: renderVoices })[ui.view]();
 }
 
 function heading(title, sub) {
@@ -265,9 +267,56 @@ function renderTop() {
   );
 }
 
+// Every question on one screen: the ranked question large on the left, the others stacked on the right.
+function renderAll() {
+  const view = $('view');
+  const others = carousel.filter((q) => q !== rankQ);
+  const t = rankQ && agg.questions[rankQ.id];
+  const best = t && t.options.map((o, i) => ({ ...o, label: optionLabel(rankQ.options[i]) })).sort((a, b) => b.pct - a.pct || b.first - a.first)[0];
+  const summary = (quiz.insights || [])
+    .filter((r) => r.summary)
+    .map((r) => {
+      const pct = pctOf(agg.questions[r.q], quiz.questions.find((q) => q.id === r.q), r);
+      return pct === null ? '' : r.text.replace('{pct}', pct);
+    })
+    .filter(Boolean);
+  if (agg.n >= MIN && best?.pct) heading(`#1 brake on ROI: ${best.label}`, [`${agg.n} answers.`, ...summary].join(' '));
+  else heading(quiz.title, 'Every answer in one view, live.');
+  if (waiting(view)) return;
+  if (!view.querySelector('.overview')) {
+    const panel = (q, cls = '') =>
+      `<section class="ov-panel ${cls}" data-q="${q.id}" style="--rows:${q.options.length}"><p class="ov-title">${esc(q.title || q.prompt)}</p><div class="ov-bars"></div></section>`;
+    view.innerHTML = `<div class="overview${rankQ ? '' : ' no-main'}">${rankQ ? panel(rankQ, 'ov-main') : ''}<div class="ov-side">${others.map((q) => panel(q)).join('')}</div></div>`;
+  }
+  if (rankQ) {
+    bars(
+      view.querySelector(`[data-q="${rankQ.id}"] .ov-bars`),
+      'ov-rank',
+      t.options.map((o, i) => ({ id: o.id, label: optionLabel(rankQ.options[i]), value: o.pct, tie: o.first, order: i })),
+      { compact: true },
+    );
+  }
+  for (const q of others) {
+    const tq = agg.questions[q.id];
+    const top = Math.max(...tq.options.map((o) => o.pct));
+    bars(
+      view.querySelector(`[data-q="${q.id}"] .ov-bars`),
+      `ov-${q.id}`,
+      tq.options.map((o, i) => {
+        const opt = q.options[i];
+        // Ordered scales keep their order: the level question lights up teamwork, the others their most common answer.
+        const hot = q.context === 'mode' ? opt.mode === 'multi' : q.context === 'role' ? false : o.pct === top;
+        const label = q.context === 'mode' ? opt.levelName : q.context === 'role' ? opt.label : opt.short || opt.label;
+        return { id: o.id, label, value: o.pct, order: i, hot };
+      }),
+      { compact: true, sort: q.context === 'role' },
+    );
+  }
+}
+
 function renderProfile() {
   const view = $('view');
-  const items = CATEGORIES.map((c, i) => ({ id: c.id, label: c.name, value: agg.means[c.id] ?? 0, order: i }));
+  const items = CATS.map((c, i) => ({ id: c.id, label: c.name, value: agg.means[c.id] ?? 0, order: i }));
   const best = [...items].sort((a, b) => b.value - a.value)[0];
   heading(
     agg.n >= MIN ? `Hottest spot: ${best.label}` : "The room's pain profile",
@@ -322,7 +371,7 @@ function roleRows() {
   return roleQ.options
     .map((o) => {
       const group = agg.people.filter((p) => p.answers[roleQ.id] === o.id);
-      return { opt: o, n: group.length, means: groupProfile(quiz, CATEGORIES, group) };
+      return { opt: o, n: group.length, means: groupProfile(quiz, CATS, group) };
     })
     .filter((r) => r.n >= MIN);
 }
@@ -342,11 +391,11 @@ function renderRoles() {
       : // only pain above chance (50) gets colour; at or below chance the cell stays neutral
         `<td class="${isMax ? 'max' : ''}" style="background:color-mix(in srgb, var(--s-hot) ${Math.max(0, Math.min(100, Math.round((v - 50) * 2.4)))}%, var(--s-track));color:${v > 72 ? '#111' : 'var(--s-ink)'}">${v}</td>`;
   const row = (label, n, means, cls = '') => {
-    const top = Math.max(...CATEGORIES.map((c) => means[c.id] ?? -1));
-    return `<tr class="${cls}"><th class="rowh">${esc(label)}<small>${n} ${n === 1 ? 'answer' : 'answers'}</small></th>${CATEGORIES.map((c) => cell(means[c.id], means[c.id] === top && top > 0)).join('')}</tr>`;
+    const top = Math.max(...CATS.map((c) => means[c.id] ?? -1));
+    return `<tr class="${cls}"><th class="rowh">${esc(label)}<small>${n} ${n === 1 ? 'answer' : 'answers'}</small></th>${CATS.map((c) => cell(means[c.id], means[c.id] === top && top > 0)).join('')}</tr>`;
   };
   view.innerHTML = `<table class="heat">
-      <thead><tr><th class="rowh"></th>${CATEGORIES.map((c) => `<th>${esc(c.short)}</th>`).join('')}</tr></thead>
+      <thead><tr><th class="rowh"></th>${CATS.map((c) => `<th>${esc(c.short)}</th>`).join('')}</tr></thead>
       <tbody>${row('Whole room', agg.n, agg.means, 'room')}${rr.map((r) => row(r.opt.short || r.opt.label, r.n, r.means)).join('')}</tbody>
     </table>
     <p class="note">${rr.length ? '' : 'No role has enough answers yet. '}Roles with fewer than ${MIN} answers stay hidden to keep everyone anonymous.</p>`;
@@ -415,7 +464,7 @@ function buildInsights() {
   }
   // most divisive category: widest spread of individual scores
   let spread = null;
-  for (const c of CATEGORIES) {
+  for (const c of CATS) {
     const vals = agg.people.map((p) => p.scores[c.id]).filter((v) => v !== null);
     if (vals.length < MIN) continue;
     const m = vals.reduce((a, b) => a + b, 0) / vals.length;
@@ -428,7 +477,7 @@ function buildInsights() {
     const tops = rr
       .sort((a, b) => b.n - a.n)
       .slice(0, 2)
-      .map((r) => ({ r, cat: CATEGORIES.reduce((best, c) => ((r.means[c.id] ?? -1) > (r.means[best.id] ?? -1) ? c : best), CATEGORIES[0]) }));
+      .map((r) => ({ r, cat: CATS.reduce((best, c) => ((r.means[c.id] ?? -1) > (r.means[best.id] ?? -1) ? c : best), CATS[0]) }));
     if (tops[0].cat.id !== tops[1].cat.id) {
       out.push(`${tops[0].r.opt.short} blame “${tops[0].cat.name}”. ${tops[1].r.opt.short} blame “${tops[1].cat.name}”. Lunch should be interesting.`);
     }
@@ -456,8 +505,8 @@ function modeSplit() {
     if (people.length < MIN) return { n: people.length, top: null };
     // What this group feels more than the room does. Comparing against the room cancels out categories that
     // score high for everyone simply because the quiz asks about them more directly.
-    const means = groupProfile(quiz, CATEGORIES, people);
-    const top = CATEGORIES.map((c) => {
+    const means = groupProfile(quiz, CATS, people);
+    const top = CATS.map((c) => {
       const m = means[c.id];
       return { c, m: m === null || agg.means[c.id] === null ? -Infinity : m - agg.means[c.id] };
     })
@@ -621,14 +670,14 @@ window.addEventListener('resize', () => {
 
 
 function exportCsv() {
-  const head = ['time', 'name', ...(roleQ ? ['role'] : []), ...CATEGORIES.map((c) => c.id), 'answers'];
+  const head = ['time', 'name', ...(roleQ ? ['role'] : []), ...CATS.map((c) => c.id), 'answers'];
   const cellOf = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = agg.people.map((p) =>
     [
       new Date(p.ts).toISOString(),
       p.name,
       ...(roleQ ? [roleQ.options.find((o) => o.id === p.answers[roleQ.id])?.label || ''] : []),
-      ...CATEGORIES.map((c) => p.scores[c.id]),
+      ...CATS.map((c) => p.scores[c.id]),
       JSON.stringify(p.answers),
     ]
       .map(cellOf)

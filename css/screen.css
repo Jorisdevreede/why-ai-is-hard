@@ -129,3 +129,19 @@
 .bars.reference .track { position: relative; }
 .bars.reference .track::after { content: ""; position: absolute; left: 50%; top: -0.4vw; bottom: -0.4vw; width: 0; border-left: 0.12vw dashed var(--s-muted); opacity: 0.8; }
 .screen.has-sim .join { padding-bottom: 4.6vw; } /* room for the simulator button */
+
+/* all answers in one view: the ranked question on the left, the rest stacked on the right */
+.overview { height: 100%; display: grid; grid-template-columns: 1.25fr 1fr; gap: 3vw; min-height: 0; }
+.overview.no-main { grid-template-columns: 1fr; }
+.ov-side { display: flex; flex-direction: column; gap: 1.2vw; min-height: 0; }
+.ov-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.ov-side .ov-panel { flex: var(--rows) 1 0; }
+.ov-title { font: 500 0.95vw var(--mono); color: var(--s-muted); margin: 0 0 0.4vw; text-transform: uppercase; letter-spacing: 0.04em; }
+.ov-bars { min-height: 0; }
+.overview .bars.compact .bar-row { grid-template-columns: 15vw 1fr 4.6vw; gap: 0.9vw; }
+.overview .ov-side .bars.compact .bar-row { grid-template-columns: 11.5vw 1fr 4vw; }
+.overview .bars.compact .bar-row .name { font-size: 1.15vw; }
+.overview .ov-side .bars.compact .bar-row .name { font-size: 1.05vw; }
+.overview .bars.compact .bar-row .val { font-size: 1.35vw; }
+.overview .ov-side .bars.compact .bar-row .val { font-size: 1.15vw; }
+.overview .bar-row .track { height: 58%; }
