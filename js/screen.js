@@ -79,6 +79,8 @@ if (SIM) {
     `<div class="demo-bar"><button id="sim">Simulate ${SIM_COUNT} executives (S)</button>${DEMO ? '<button id="sim-reset">Empty room</button>' : ''}</div>`,
   );
   $('sim').addEventListener('click', runSimulation);
+  // ?sim=go (the landing page's "Simulate it") starts by itself, once the room turns out to be empty.
+  if (params.get('sim') === 'go') setTimeout(() => !agg.n && !simRun && runSimulation(), 2500);
   $('sim-reset')?.addEventListener('click', () => {
     localStorage.removeItem(`wah:demo:${room}`);
     location.reload();

@@ -38,6 +38,19 @@ document.getElementById('rehearse').addEventListener('click', (e) => {
   location.href = `screen.html?r=${newRoomCode()}&q=${DEFAULT_QUIZ}&sim`;
 });
 
+// The top block: the default quiz in three moves. Hosting and simulating each open a fresh room;
+// "Simulate it" starts the simulated executives by itself.
+const main = QUIZZES[DEFAULT_QUIZ];
+document.getElementById('start-title').textContent = main.title;
+document.getElementById('start-meta').textContent = `Keynote quiz · ${main.questions.length} questions · ${main.minutes} minute${main.minutes === 1 ? '' : 's'}`;
+document.getElementById('start-take').href = `play.html?q=${main.id}${demo}`;
+for (const [id, extra] of [['start-host', ''], ['start-sim', '&sim=go']]) {
+  document.getElementById(id).addEventListener('click', (e) => {
+    e.preventDefault();
+    location.href = `screen.html?r=${newRoomCode()}&q=${main.id}${extra}${demo}`;
+  });
+}
+
 document.getElementById('quiz-rows').addEventListener('click', (e) => {
   const b = e.target.closest('[data-host]');
   if (b) location.href = `screen.html?r=${newRoomCode()}&q=${b.dataset.host}${demo}`;
